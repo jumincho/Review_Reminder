@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from ebbinghaus_reviewer import Grade, Repository, Reviewer, __version__
 from ebbinghaus_reviewer.web import create_app
-from tests.conftest import KST, FakeClock
+from tests.support import KST, FakeClock
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,7 +160,7 @@ def test_transaction_rolls_back_on_error(repository: Repository) -> None:
 
 def test_newer_schema_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "future.sqlite3"
-    with sqlite3.connect(path) as conn:
+    with closing(sqlite3.connect(path)) as conn:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
     with pytest.raises(DatabaseError, match="upgrade"):
         Repository(path)
@@ -174,7 +175,7 @@ def test_foreign_files_are_refused(tmp_path: Path) -> None:
 
 def test_unrelated_sqlite_databases_are_refused(tmp_path: Path) -> None:
     path = tmp_path / "other.sqlite3"
-    with sqlite3.connect(path) as conn:
+    with closing(sqlite3.connect(path)) as conn:
         conn.execute("CREATE TABLE items (x)")
     with pytest.raises(DatabaseError, match="not an Ebbinghaus Reviewer database"):
         Repository(path)

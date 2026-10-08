@@ -10,7 +10,7 @@ from click.testing import CliRunner, Result
 
 from ebbinghaus_reviewer import __version__
 from ebbinghaus_reviewer.cli import AppContext, cli
-from tests.conftest import KST, START, FakeClock
+from tests.support import KST, START, FakeClock
 
 
 class Harness:

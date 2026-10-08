@@ -52,7 +52,7 @@ Issues = "https://github.com/jumincho/ebbinghaus-reviewer/issues"
 
 [dependency-groups]
 test = [
-    "httpx>=0.27",
+    # The client behind Starlette's TestClient (it falls back to the deprecated httpx).
     "httpx2>=2.0",
     "hypothesis>=6.100",
     "pytest>=8.2",
@@ -80,6 +80,7 @@ include = ["/src", "/tests", "/docs/*.md", "/README.md", "/LICENSE"]
 testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
+filterwarnings = ["error"]
 
 [tool.coverage.run]
 source = ["ebbinghaus_reviewer"]

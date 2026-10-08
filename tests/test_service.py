@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from ebbinghaus_reviewer import Grade, ItemNotFoundError, Repository, Reviewer, Strategy
-from tests.conftest import KST, START, FakeClock
+from tests.support import KST, START, FakeClock
 
 MIN = timedelta(minutes=1)
 DAY = timedelta(days=1)

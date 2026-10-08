@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from ebbinghaus_reviewer import Grade, Reviewer, Strategy
 from ebbinghaus_reviewer.plumbob import FADING_BELOW, Mood, collection_mood, mood_of
 from ebbinghaus_reviewer.retention import TARGET_RETENTION
-from tests.conftest import FakeClock
+from tests.support import FakeClock
 
 ORDER = list(Mood)
 

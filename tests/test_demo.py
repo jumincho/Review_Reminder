@@ -3,7 +3,7 @@ from __future__ import annotations
 from ebbinghaus_reviewer import Repository, Reviewer
 from ebbinghaus_reviewer.demo import SAMPLES, seed_demo
 from ebbinghaus_reviewer.plumbob import Mood, mood_of
-from tests.conftest import KST, START, FakeClock
+from tests.support import KST, START, FakeClock
 
 
 def test_demo_history_is_consistent(repository: Repository) -> None:
