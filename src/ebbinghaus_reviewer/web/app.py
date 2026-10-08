@@ -1,4 +1,4 @@
-"""The application factory: wires settings, templates and routes together.
+"""The application factory: wires settings, templates, routes and error pages together.
 
 The app is meant to run on your own machine: it binds to localhost and has
 no accounts.
@@ -11,13 +11,15 @@ from datetime import datetime, tzinfo
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ebbinghaus_reviewer import __version__
 from ebbinghaus_reviewer.config import default_db_path
 from ebbinghaus_reviewer.durations import format_interval, format_relative
-from ebbinghaus_reviewer.errors import ItemNotFoundError
+from ebbinghaus_reviewer.errors import ItemNotFoundError, ReviewerError
 from ebbinghaus_reviewer.models import MAX_TITLE_LENGTH
 from ebbinghaus_reviewer.plumbob import mood_of
 from ebbinghaus_reviewer.presentation import (
@@ -91,10 +93,20 @@ def create_app(
     path = Path(db_path) if db_path is not None else default_db_path()
     Repository(path).close()
 
-    app = FastAPI(title="Ebbinghaus Reviewer", version=__version__, docs_url=None, redoc_url=None)
+    # An HTML app: no generated API documentation or schema.
+    app = FastAPI(
+        title="Ebbinghaus Reviewer",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.settings = routes.Settings(db_path=path, clock=clock, tz=tz)
     app.state.templates = _templates(tz)
     app.mount("/static", StaticFiles(directory=_HERE / "static"), name="static")
     app.include_router(routes.router)
     app.exception_handler(ItemNotFoundError)(routes.item_not_found)
+    app.exception_handler(ReviewerError)(routes.reviewer_error)
+    app.exception_handler(StarletteHTTPException)(routes.http_error)
+    app.exception_handler(RequestValidationError)(routes.invalid_request)
     return app

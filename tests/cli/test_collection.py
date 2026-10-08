@@ -68,6 +68,28 @@ def test_serve_runs_uvicorn(run: CliHarness, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(uvicorn, "run", lambda app, host, port: calls.append((app, host, port)))
     output = run("serve", "--port", "8123").output
     assert "http://127.0.0.1:8123" in output
+    assert "Warning" not in output
     [(app, host, port)] = calls
     assert (host, port) == ("127.0.0.1", 8123)
     assert type(app).__name__ == "FastAPI"
+
+
+@pytest.mark.parametrize(
+    ("host", "url", "warned"),
+    [
+        ("localhost", "http://localhost:8000", False),
+        ("::1", "http://[::1]:8000", False),
+        ("0.0.0.0", "http://0.0.0.0:8000", True),
+        ("example.local", "http://example.local:8000", True),
+    ],
+)
+def test_serve_on_other_interfaces(
+    run: CliHarness, monkeypatch: pytest.MonkeyPatch, host: str, url: str, warned: bool
+) -> None:
+    pytest.importorskip("fastapi")
+    import uvicorn
+
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: None)
+    output = run("serve", "--host", host).output
+    assert url in output
+    assert ("anyone who can reach this address" in output) is warned

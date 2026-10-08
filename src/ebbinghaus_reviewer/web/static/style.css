@@ -10,6 +10,7 @@
   --accent: #4f46e5;
   --accent-contrast: #ffffff;
   --bad: #c2410c;
+  --warn: #a16207;
   --good: #15803d;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 16px rgb(0 0 0 / 4%);
@@ -27,6 +28,7 @@
     --accent: #8b85ff;
     --accent-contrast: #111217;
     --bad: #fb923c;
+    --warn: #fbbf24;
     --good: #4ade80;
     --shadow: none;
   }
@@ -207,7 +209,7 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; }
 
 .pill { padding: .1rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
 .pill-again { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
-.pill-hard { background: color-mix(in srgb, #ca8a04 18%, transparent); color: #a16207; }
+.pill-hard { background: color-mix(in srgb, #ca8a04 18%, transparent); color: var(--warn); }
 .pill-good,
 .pill-easy { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 

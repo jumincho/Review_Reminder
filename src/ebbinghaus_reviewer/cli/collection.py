@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 from typing import IO
 
@@ -69,6 +70,15 @@ def demo(app: AppContext, force: bool) -> None:
         app.console.print(f"Added {count} sample items. Try [bold]ebbinghaus due[/bold].")
 
 
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:  # a host name
+        return False
+
+
 @click.command()
 @click.option("--host", default="127.0.0.1", show_default=True, help="Interface to bind.")
 @click.option("--port", type=click.IntRange(1, 65535), default=8000, show_default=True)
@@ -86,8 +96,13 @@ def serve(app: AppContext, host: str, port: int) -> None:
     path = app.collection_path
     with reported_errors():
         web_app = create_app(path, clock=app.clock, tz=app.tz)
-    url = f"http://{host}:{port}"
+    url = f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
     app.console.print(Text.assemble(f"Serving {path} at ", (url, "bold"), " (Ctrl+C to stop)"))
+    if not _is_loopback(host):
+        app.console.print(
+            "[yellow]Warning:[/yellow] the web app has no accounts; anyone who can reach "
+            "this address can read and change your collection."
+        )
     uvicorn.run(web_app, host=host, port=port)
 
 

@@ -1,33 +1,57 @@
-"""The pages of the web app.
+"""The pages of the web app, and the pages shown for errors.
 
 Every page is server-rendered and works without JavaScript: navigation is
 plain links, and every action is an HTML form that redirects back
 (POST/redirect/GET). Each request opens its own connection to the collection
 through :func:`get_reviewer`, configured by the :class:`Settings` that
 :func:`~ebbinghaus_reviewer.web.app.create_app` stores on the application.
+
+The app has no accounts, so it must not act on forms that other websites
+make the browser submit to it (cross-site request forgery): :func:`same_origin`
+refuses any form post whose ``Origin`` is not the app itself.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import tzinfo
+from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Form, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ebbinghaus_reviewer import __version__
-from ebbinghaus_reviewer.errors import InvalidInputError, ItemNotFoundError
+from ebbinghaus_reviewer.errors import InvalidInputError, ItemNotFoundError, ReviewerError
 from ebbinghaus_reviewer.plumbob import Mood, collection_mood, mood_of
 from ebbinghaus_reviewer.scheduling import Grade, Strategy
 from ebbinghaus_reviewer.service import Clock, Reviewer
 from ebbinghaus_reviewer.storage import Repository
 from ebbinghaus_reviewer.web.chart import curve_chart
 
-__all__ = ["Settings", "get_reviewer", "item_not_found", "render", "router"]
+__all__ = [
+    "Settings",
+    "get_reviewer",
+    "http_error",
+    "invalid_request",
+    "item_not_found",
+    "render",
+    "reviewer_error",
+    "router",
+    "same_origin",
+]
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_HTTP_MESSAGES = {
+    404: "There is no page at this address.",
+    405: "This address does not accept that kind of request.",
+}
 
 
 @dataclass(frozen=True)
@@ -92,14 +116,70 @@ def _item_context(reviewer: Reviewer, item_id: int, **extra: Any) -> dict[str, A
     }
 
 
+def same_origin(request: Request) -> None:
+    """Refuse form posts that another website made the browser send.
+
+    Browsers name the page a form was submitted from in the ``Origin``
+    header; for the app's own forms it matches the ``Host``. Requests without
+    an ``Origin`` (command-line clients, tests) are not affected.
+    """
+    if request.method in _SAFE_METHODS:
+        return
+    origin = request.headers.get("origin")
+    host = request.headers.get("host", "")
+    if origin is not None and urlsplit(origin).netloc.lower() != host.lower():
+        raise HTTPException(403, "Forms on other websites cannot change your collection.")
+
+
+# -- error pages ----------------------------------------------------------
+
+
+def _error_page(
+    request: Request,
+    status_code: int,
+    message: str,
+    *,
+    back: tuple[str, str] = ("/", "Back to today"),
+    headers: Mapping[str, str] | None = None,
+) -> HTMLResponse:
+    context = {
+        "title": HTTPStatus(status_code).phrase,
+        "message": message,
+        "back_url": back[0],
+        "back_label": back[1],
+    }
+    response = render(request, "error.html", context, status_code=status_code)
+    response.headers.update(headers or {})
+    return response
+
+
 async def item_not_found(request: Request, exc: ItemNotFoundError) -> HTMLResponse:
     """Exception handler: a 404 page for an unknown item id."""
     message = f"There is no item #{exc.item_id}."
-    context = {"title": "Not found", "message": message}
-    return render(request, "error.html", context, status_code=404)
+    return _error_page(request, 404, message, back=("/items", "Back to items"))
 
 
-router = APIRouter()
+async def reviewer_error(request: Request, exc: ReviewerError) -> HTMLResponse:
+    """Exception handler for the other errors meant for the user."""
+    status_code = 400 if isinstance(exc, InvalidInputError) else 500
+    return _error_page(request, status_code, str(exc))
+
+
+async def http_error(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
+    """Exception handler: unknown pages, wrong methods and refused posts as pages."""
+    message = _HTTP_MESSAGES.get(exc.status_code, str(exc.detail))
+    return _error_page(request, exc.status_code, message, headers=exc.headers)
+
+
+async def invalid_request(request: Request, exc: RequestValidationError) -> HTMLResponse:
+    """Exception handler: a 422 page naming the values that could not be used."""
+    problems = "; ".join(f"{error['loc'][-1]}: {error['msg']}" for error in exc.errors())
+    return _error_page(request, 422, f"The request could not be used ({problems}).")
+
+
+# -- pages ----------------------------------------------------------------
+
+router = APIRouter(dependencies=[Depends(same_origin)])
 
 
 @router.get("/healthz")
