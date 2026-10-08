@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ebbinghaus_reviewer import Grade, Reviewer, Strategy
+from ebbinghaus_reviewer import Grade, Repository, Reviewer, Strategy
 from ebbinghaus_reviewer.plumbob import FADING_BELOW, Mood, collection_mood, mood_of
 from ebbinghaus_reviewer.retention import TARGET_RETENTION
 from tests.support import FakeClock
@@ -54,8 +54,6 @@ def test_the_collection_shows_its_worst_item(reviewer: Reviewer, clock: FakeCloc
 
 @given(st.timedeltas(min_value=timedelta(), max_value=timedelta(days=400)))
 def test_moods_only_get_worse_as_time_passes(later: timedelta) -> None:
-    from ebbinghaus_reviewer import Repository
-
     with Repository() as repository:
         reviewer = Reviewer(repository, clock=FakeClock())
         item = reviewer.add("x", strategy=Strategy.SM2)

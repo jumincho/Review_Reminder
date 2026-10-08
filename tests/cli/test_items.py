@@ -42,7 +42,15 @@ def test_list_filters(run: CliHarness) -> None:
     filtered = run("list", "--subject", "History").output
     assert "history" in filtered
     assert "biology" not in filtered
-    assert "Items (2)" in run("list", "--active").output
+    run("grade", "1", "easy")
+    run("grade", "1", "easy")  # past the top rung: mastered
+    listing = run("list").output
+    assert "Items (2)" in listing
+    assert "ladder done" in listing
+    assert "mastered" in listing
+    active = run("list", "--active").output
+    assert "Items (1)" in active
+    assert "biology" not in active
 
 
 def test_show_edit_restart_delete(run: CliHarness, clock: FakeClock) -> None:

@@ -13,6 +13,7 @@ from ebbinghaus_reviewer import (
     Reviewer,
     Strategy,
 )
+from ebbinghaus_reviewer.service import system_clock
 from tests.support import KST, START, FakeClock
 
 MIN = timedelta(minutes=1)
@@ -308,6 +309,13 @@ class TestExportImport:
             with pytest.raises(InvalidInputError, match=message):
                 target.import_data(document)
             assert target.items() == []
+
+
+def test_the_system_clock_is_in_utc() -> None:
+    before = datetime.now(timezone.utc)
+    now = system_clock()
+    assert now.tzinfo is timezone.utc
+    assert before <= now <= datetime.now(timezone.utc)
 
 
 def test_clock_must_be_timezone_aware(repository: Repository) -> None:

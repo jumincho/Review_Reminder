@@ -260,7 +260,7 @@ class Reviewer:
         with self.repository.transaction():
             item = self.get(item_id)
             now = self.now()
-            chosen = strategy or item.schedule.strategy
+            chosen = item.schedule.strategy if strategy is None else strategy
             return self.repository.update_item(
                 replace(item, schedule=self._schedulers[chosen].initial(now)), updated_at=now
             )

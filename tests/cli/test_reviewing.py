@@ -57,6 +57,18 @@ def test_interactive_review(run: CliHarness, clock: FakeClock) -> None:
     assert "Due now (2)" in run("due").output
 
 
+def test_review_until_the_queue_is_empty(run: CliHarness, clock: FakeClock) -> None:
+    run("add", "first", "--subject", "Biology")
+    run("add", "second")
+    clock.advance(timedelta(minutes=10))
+    output = run("review", stdin="e\na\n").output
+    assert "◆ #1 · Biology" in output
+    assert "1/2 · ladder · step 1 of 4 · due now" in output
+    assert "easy - next review in 1 week" in output
+    assert "again - next review in 10 min" in output
+    assert "Reviewed 2 items." in output
+
+
 def test_review_single_item_and_quit_before_reveal(run: CliHarness) -> None:
     run("add", "x", "--notes", "secret")
     output = run("review", "1", stdin="q\n").output

@@ -21,42 +21,6 @@ __all__ = [
     "clean_title",
 ]
 
-MAX_TITLE_LENGTH = 200
-"""Longest title, in characters, once runs of whitespace are collapsed."""
-
-EARLIEST_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
-"""Nothing can have been studied or reviewed before this.
-
-The bound keeps all date arithmetic in range: an item studied in the year 1
-would be due before ``datetime.min`` once converted to a zone west of UTC.
-"""
-
-
-def clean_title(title: str) -> str:
-    """Collapse runs of whitespace (titles are one line) and check the length.
-
-    Raises:
-        InvalidInputError: If the title is blank or longer than :data:`MAX_TITLE_LENGTH`.
-    """
-    cleaned = " ".join(title.split())
-    if not cleaned:
-        raise InvalidInputError("title must not be empty")
-    if len(cleaned) > MAX_TITLE_LENGTH:
-        raise InvalidInputError(f"title must be at most {MAX_TITLE_LENGTH} characters")
-    return cleaned
-
-
-def clean_subject(subject: str | None) -> str | None:
-    """Collapse runs of whitespace; a blank subject means no subject."""
-    if subject is None:
-        return None
-    return " ".join(subject.split()) or None
-
-
-def clean_notes(notes: str) -> str:
-    """Strip surrounding whitespace; line breaks inside the notes are kept."""
-    return notes.strip()
-
 
 @dataclass(frozen=True)
 class Item:
@@ -167,3 +131,40 @@ class AgendaDay:
 
     day: date
     items: tuple[Item, ...]
+
+
+MAX_TITLE_LENGTH = 200
+"""Longest title, in characters, once runs of whitespace are collapsed."""
+
+EARLIEST_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
+"""Nothing can have been studied or reviewed before this.
+
+The bound keeps all date arithmetic in range: an item studied in the year 1
+would be due before ``datetime.min`` once converted to a zone west of UTC.
+"""
+
+
+def clean_title(title: str) -> str:
+    """Collapse runs of whitespace (titles are one line) and check the length.
+
+    Raises:
+        InvalidInputError: If the title is blank or longer than :data:`MAX_TITLE_LENGTH`.
+    """
+    cleaned = " ".join(title.split())
+    if not cleaned:
+        raise InvalidInputError("title must not be empty")
+    if len(cleaned) > MAX_TITLE_LENGTH:
+        raise InvalidInputError(f"title must be at most {MAX_TITLE_LENGTH} characters")
+    return cleaned
+
+
+def clean_subject(subject: str | None) -> str | None:
+    """Collapse runs of whitespace; a blank subject means no subject."""
+    if subject is None:
+        return None
+    return " ".join(subject.split()) or None
+
+
+def clean_notes(notes: str) -> str:
+    """Strip surrounding whitespace; line breaks inside the notes are kept."""
+    return notes.strip()
