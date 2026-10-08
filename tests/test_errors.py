@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from ebbinghaus_reviewer import DatabaseError, InvalidInputError, ItemNotFoundError, ReviewerError
+from ebbinghaus_reviewer import (
+    DatabaseError,
+    InvalidInputError,
+    ItemNotFoundError,
+    ReviewerError,
+    service,
+    storage,
+)
 
 
 @pytest.mark.parametrize(
@@ -29,7 +36,5 @@ def test_item_not_found_keeps_the_id() -> None:
 
 
 def test_old_import_locations_still_work() -> None:
-    from ebbinghaus_reviewer.service import ItemNotFoundError as from_service
-    from ebbinghaus_reviewer.storage import DatabaseError as from_storage
-
-    assert (from_service, from_storage) == (ItemNotFoundError, DatabaseError)
+    assert service.ItemNotFoundError is ItemNotFoundError
+    assert storage.DatabaseError is DatabaseError

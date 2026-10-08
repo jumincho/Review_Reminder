@@ -1,7 +1,7 @@
 # Optional: `pip install pre-commit && pre-commit install` to run these on every commit.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.8
+    rev: v0.16.10
     hooks:
       - id: ruff-check
         args: [--fix]

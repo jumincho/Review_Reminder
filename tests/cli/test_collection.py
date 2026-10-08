@@ -89,7 +89,7 @@ def test_serve_on_other_interfaces(
     pytest.importorskip("fastapi")
     import uvicorn
 
-    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: None)
+    monkeypatch.setattr(uvicorn, "run", lambda *_, **__: None)
     output = run("serve", "--host", host).output
     assert url in output
     assert ("anyone who can reach this address" in output) is warned

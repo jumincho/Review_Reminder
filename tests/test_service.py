@@ -60,8 +60,9 @@ class TestAdd:
             reviewer.add(**kwargs)  # type: ignore[arg-type]
 
     def test_naive_times_are_a_programming_error(self, reviewer: Reviewer) -> None:
+        naive = datetime(2026, 1, 1)  # noqa: DTZ001 - the point of the test
         with pytest.raises(ValueError, match="timezone-aware") as excinfo:
-            reviewer.add("x", studied_at=datetime(2026, 1, 1))
+            reviewer.add("x", studied_at=naive)
         assert not isinstance(excinfo.value, InvalidInputError)
 
 
@@ -229,7 +230,7 @@ class TestStats:
         assert stats.recall_rate_30_days is None
         assert stats.streak_days == 0
 
-    def test_counts(self, reviewer: Reviewer, clock: FakeClock) -> None:
+    def test_counts(self, reviewer: Reviewer) -> None:
         item = reviewer.add("reviewed", studied_at=START - 2 * DAY)
         reviewer.add("due soon")
         reviewer.add("due tomorrow", strategy=Strategy.SM2)
@@ -269,7 +270,7 @@ class TestStats:
 
 
 class TestExportImport:
-    def test_round_trip(self, reviewer: Reviewer, clock: FakeClock, repository: Repository) -> None:
+    def test_round_trip(self, reviewer: Reviewer, clock: FakeClock) -> None:
         first = reviewer.add("first", notes="n", subject="S")
         clock.advance(10 * MIN)
         reviewer.grade(first.id, Grade.GOOD)
@@ -310,13 +311,15 @@ class TestExportImport:
 
 
 def test_clock_must_be_timezone_aware(repository: Repository) -> None:
-    reviewer = Reviewer(repository, clock=lambda: datetime(2026, 1, 1), tz=KST)
+    naive = datetime(2026, 1, 1)  # noqa: DTZ001 - the point of the test
+    reviewer = Reviewer(repository, clock=lambda: naive, tz=KST)
     with pytest.raises(ValueError, match="timezone-aware"):
         reviewer.now()
 
 
 def test_localize_and_start_of(reviewer: Reviewer) -> None:
-    assert reviewer.localize(datetime(2026, 3, 2, 14, 0)) == datetime(2026, 3, 2, 14, 0, tzinfo=KST)
+    naive = datetime(2026, 3, 2, 14, 0)  # noqa: DTZ001 - localize() takes naive local times
+    assert reviewer.localize(naive) == datetime(2026, 3, 2, 14, 0, tzinfo=KST)
     assert reviewer.start_of(date(2026, 3, 2)) == datetime(2026, 3, 2, tzinfo=KST)
     with pytest.raises(ValueError, match="naive"):
         reviewer.localize(START)

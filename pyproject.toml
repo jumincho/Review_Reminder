@@ -59,8 +59,9 @@ test = [
     "pytest-cov>=5.0",
 ]
 lint = [
-    "mypy>=1.11",
-    "ruff>=0.6",
+    # The oldest releases that pass on this code; CI uses the latest.
+    "mypy>=1.16",
+    "ruff>=0.13",
 ]
 dev = [
     { include-group = "test" },
@@ -97,7 +98,23 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT", "PTH", "RET", "PIE"]
+select = [
+    "E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT", "PTH", "RET", "PIE",
+    "A",    # no shadowed builtins
+    "ARG",  # no unused arguments
+    "BLE",  # no blind `except Exception`
+    "C90",  # functions stay simple (complexity <= 10)
+    "DTZ",  # no naive datetimes: every timestamp in the app is timezone-aware
+    "ERA",  # no commented-out code
+    "FURB", "PERF", "PGH",
+    "N",    # PEP 8 naming
+    "SLF",  # no reaching into other objects' private members
+    "T20",  # no print(): output goes through Rich or Click
+    "TID",  # absolute imports only
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.isort]
 known-first-party = ["ebbinghaus_reviewer"]
@@ -107,3 +124,4 @@ python_version = "3.10"
 files = ["src", "tests"]
 strict = true
 warn_unreachable = true
+enable_error_code = ["ignore-without-code", "possibly-undefined", "redundant-expr", "truthy-bool"]

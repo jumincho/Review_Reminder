@@ -21,7 +21,7 @@ def test_due_and_grade(run: CliHarness, clock: FakeClock) -> None:
     assert "All caught up." in run("due").output
 
 
-def test_due_can_be_filtered_and_limited(run: CliHarness, clock: FakeClock) -> None:
+def test_due_can_be_filtered_and_limited(run: CliHarness) -> None:
     for title, subject in (("a", "A"), ("b", "B"), ("c", "B")):
         run("add", title, "--subject", subject, "--studied", "1h ago")
     assert "Due now (2)" in run("due", "--subject", "B").output

@@ -57,7 +57,7 @@ def test_python_dash_m(tmp_path: Path) -> None:
 def test_bugs_are_not_disguised_as_user_errors(
     run: CliHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(self: Reviewer) -> None:
+    def broken(_self: Reviewer) -> None:
         raise ValueError("a bug, not a user error")
 
     monkeypatch.setattr(Reviewer, "stats", broken)

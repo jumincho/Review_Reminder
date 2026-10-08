@@ -70,7 +70,7 @@ def test_naive_timestamps_are_rejected(repository: Repository) -> None:
             notes="",
             subject=None,
             schedule=schedule(DAY),
-            studied_at=datetime(2026, 1, 1),
+            studied_at=datetime(2026, 1, 1),  # noqa: DTZ001 - the point of the test
             created_at=T0,
         )
 
