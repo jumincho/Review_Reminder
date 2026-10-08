@@ -1,7 +1,11 @@
 """Optional local web app (install the ``web`` extra).
 
-The ASGI application is built by :func:`create_app`; importing this package
-does not require FastAPI, so the core library stays dependency-light.
+* :mod:`.app` builds the FastAPI application (:func:`create_app`);
+* :mod:`.routes` holds the pages;
+* :mod:`.chart` computes the forgetting-curve chart.
+
+Importing this package does not import FastAPI: :func:`create_app` is loaded
+on first use, so the core library stays dependency-light.
 """
 
 from __future__ import annotations
@@ -9,13 +13,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from fastapi import FastAPI
+    from ebbinghaus_reviewer.web.app import create_app
 
 __all__ = ["create_app"]
 
 
-def create_app(*args: Any, **kwargs: Any) -> FastAPI:
-    """Build the FastAPI application; see :func:`ebbinghaus_reviewer.web.app.create_app`."""
-    from ebbinghaus_reviewer.web.app import create_app as _create_app
+def __getattr__(name: str) -> Any:
+    if name == "create_app":
+        from ebbinghaus_reviewer.web.app import create_app
 
-    return _create_app(*args, **kwargs)
+        return create_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

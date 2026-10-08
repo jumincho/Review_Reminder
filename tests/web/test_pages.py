@@ -1,35 +1,15 @@
+"""The pages of the web app, driven through FastAPI's test client."""
+
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
+from ebbinghaus_reviewer import Grade, Reviewer, __version__
+from tests.support import FakeClock
 
-pytest.importorskip("fastapi")
-
-from fastapi.testclient import TestClient
-
-from ebbinghaus_reviewer import Grade, Repository, Reviewer, __version__
-from ebbinghaus_reviewer.web import create_app
-from tests.support import KST, FakeClock
-
-
-@pytest.fixture
-def db(tmp_path: Path) -> Path:
-    return tmp_path / "web.sqlite3"
-
-
-@pytest.fixture
-def client(db: Path, clock: FakeClock) -> TestClient:
-    return TestClient(create_app(db, clock=clock, tz=KST))
-
-
-@pytest.fixture
-def reviewer(db: Path, clock: FakeClock) -> Iterator[Reviewer]:
-    """A second connection to the served database, for arranging and asserting."""
-    with Repository(db) as repository:
-        yield Reviewer(repository, clock=clock, tz=KST)
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 
 def test_health_and_static_assets(client: TestClient) -> None:
