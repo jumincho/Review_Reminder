@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from ebbinghaus_reviewer import __version__
+from ebbinghaus_reviewer import Reviewer, __version__
 from ebbinghaus_reviewer.cli import AppContext, cli
 from tests.support import CliHarness, FakeClock
 
@@ -52,3 +52,14 @@ def test_python_dash_m(tmp_path: Path) -> None:
         check=True,
     )
     assert "No items yet." in result.stdout
+
+
+def test_bugs_are_not_disguised_as_user_errors(
+    run: CliHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(self: Reviewer) -> None:
+        raise ValueError("a bug, not a user error")
+
+    monkeypatch.setattr(Reviewer, "stats", broken)
+    with pytest.raises(ValueError, match="a bug"):
+        run("stats")

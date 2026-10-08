@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from ebbinghaus_reviewer import transfer
+from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.scheduling import Grade, Strategy
 
 
@@ -54,7 +55,7 @@ def test_load_valid_document() -> None:
     ],
 )
 def test_load_rejects_bad_envelopes(doc: Any, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(InvalidInputError, match=message):
         transfer.load(doc)
 
 
@@ -93,12 +94,12 @@ def test_text_is_cleaned_like_typed_input() -> None:
     ],
 )
 def test_load_rejects_bad_items(overrides: dict[str, Any], message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(InvalidInputError, match=message):
         transfer.load(document(**overrides))
 
 
 def test_errors_name_the_item() -> None:
     doc = document()
     doc["items"].append({**doc["items"][0], "ease": None})
-    with pytest.raises(ValueError, match=r"^items\[1\]: 'ease' must be a number$"):
+    with pytest.raises(InvalidInputError, match=r"^items\[1\]: 'ease' must be a number$"):
         transfer.load(doc)

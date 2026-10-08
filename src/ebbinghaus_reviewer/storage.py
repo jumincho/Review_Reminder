@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import TracebackType
 
+from ebbinghaus_reviewer.errors import DatabaseError, ItemNotFoundError
 from ebbinghaus_reviewer.models import Item, Review
 from ebbinghaus_reviewer.scheduling import Grade, Schedule, Strategy
 
@@ -71,10 +72,6 @@ _ITEM_SELECT = """
              WHERE reviews.item_id = items.id AND reviews.grade = 'again') AS lapse_count
       FROM items
 """
-
-
-class DatabaseError(RuntimeError):
-    """The database cannot be used by this version of Ebbinghaus Reviewer."""
 
 
 def _to_text(moment: datetime) -> str:
@@ -292,7 +289,7 @@ class Repository:
             ),
         )
         if cursor.rowcount == 0:
-            raise LookupError(f"no item with id {item.id}")
+            raise ItemNotFoundError(item.id)
         return self._require_item(item.id)
 
     def delete_item(self, item_id: int) -> bool:
@@ -308,7 +305,7 @@ class Repository:
     def _require_item(self, item_id: int) -> Item:
         item = self.get_item(item_id)
         if item is None:  # pragma: no cover - only reachable through a race
-            raise LookupError(f"no item with id {item_id}")
+            raise ItemNotFoundError(item_id)
         return item
 
     def list_items(

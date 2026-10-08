@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, Final
 
 from ebbinghaus_reviewer import transfer
+from ebbinghaus_reviewer.errors import InvalidInputError, ItemNotFoundError
 from ebbinghaus_reviewer.models import (
     EARLIEST_TIME,
     AgendaDay,
@@ -41,14 +42,6 @@ Clock = Callable[[], datetime]
 def system_clock() -> datetime:
     """The real clock, in UTC."""
     return datetime.now(timezone.utc)
-
-
-class ItemNotFoundError(LookupError):
-    """No item has the requested id."""
-
-    def __init__(self, item_id: int) -> None:
-        super().__init__(f"no item with id {item_id}")
-        self.item_id = item_id
 
 
 class _Unset:
@@ -165,7 +158,7 @@ class Reviewer:
         reviewed.
         """
         if days < 1:
-            raise ValueError("days must be at least 1")
+            raise InvalidInputError("days must be at least 1")
         today = self.today()
         end = self.start_of(today + timedelta(days=days))
         groups: dict[date, list[Item]] = {}
@@ -215,8 +208,8 @@ class Reviewer:
         """Record something you just studied (or studied at ``studied_at``).
 
         Raises:
-            ValueError: On an empty or too long title, or a ``studied_at`` in
-                the future or before :data:`~ebbinghaus_reviewer.models.EARLIEST_TIME`.
+            InvalidInputError: On an empty or too long title, or a ``studied_at``
+                in the future or before :data:`~ebbinghaus_reviewer.models.EARLIEST_TIME`.
         """
         now = self.now()
         if studied_at is None:
@@ -226,9 +219,9 @@ class Reviewer:
         else:
             studied = studied_at.astimezone(timezone.utc).replace(microsecond=0)
         if studied > now:
-            raise ValueError("studied_at cannot be in the future")
+            raise InvalidInputError("studied_at cannot be in the future")
         if studied < EARLIEST_TIME:
-            raise ValueError(f"studied_at cannot be before {EARLIEST_TIME.year}")
+            raise InvalidInputError(f"studied_at cannot be before {EARLIEST_TIME.year}")
         return self.repository.insert_item(
             title=clean_title(title),
             notes=clean_notes(notes),
@@ -312,7 +305,7 @@ class Reviewer:
         part of it is invalid.
 
         Raises:
-            ValueError: If the document is not a valid export.
+            InvalidInputError: If the document is not a valid export.
         """
         imported = transfer.load(document)
         now = self.now()

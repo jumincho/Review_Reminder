@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from ebbinghaus_reviewer.errors import InvalidInputError
+
 __all__ = ["format_interval", "format_relative", "parse_duration"]
 
 MONTH = timedelta(days=30)
@@ -29,16 +31,16 @@ def parse_duration(text: str) -> timedelta:
     Units: ``s``, ``m``/``min``, ``h``, ``d``, ``w`` and ``mo`` (30 days).
 
     Raises:
-        ValueError: If ``text`` is not a positive duration in that syntax.
+        InvalidInputError: If ``text`` is not a positive duration in that syntax.
     """
     compact = re.sub(r"\s+", "", text)
     if not compact or _DURATION.sub("", compact):
-        raise ValueError(f"invalid duration {text!r}; use e.g. '10m', '1d', '2w', '1mo'")
+        raise InvalidInputError(f"invalid duration {text!r}; use e.g. '10m', '1d', '2w', '1mo'")
     total = timedelta()
     for amount, unit in _DURATION.findall(compact):
         total += int(amount) * _UNITS[unit.lower()]
     if total <= timedelta():
-        raise ValueError(f"duration must be positive, got {text!r}")
+        raise InvalidInputError(f"duration must be positive, got {text!r}")
     return total
 
 

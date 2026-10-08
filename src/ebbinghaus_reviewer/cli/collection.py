@@ -9,10 +9,9 @@ import click
 from rich.text import Text
 
 from ebbinghaus_reviewer.cli import render
-from ebbinghaus_reviewer.cli.context import AppContext, pass_app
+from ebbinghaus_reviewer.cli.context import AppContext, pass_app, reported_errors
 from ebbinghaus_reviewer.demo import seed_demo
 from ebbinghaus_reviewer.plumbob import collection_mood
-from ebbinghaus_reviewer.storage import DatabaseError
 
 __all__ = ["COMMANDS", "demo", "export", "import_items", "serve", "stats"]
 
@@ -85,10 +84,8 @@ def serve(app: AppContext, host: str, port: int) -> None:
             "The web app needs extra packages: pip install 'ebbinghaus-reviewer[web]'"
         ) from None
     path = app.collection_path
-    try:
+    with reported_errors():
         web_app = create_app(path, clock=app.clock, tz=app.tz)
-    except DatabaseError as exc:
-        raise click.ClickException(str(exc)) from None
     url = f"http://{host}:{port}"
     app.console.print(Text.assemble(f"Serving {path} at ", (url, "bold"), " (Ctrl+C to stop)"))
     uvicorn.run(web_app, host=host, port=port)

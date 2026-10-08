@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from ebbinghaus_reviewer import __version__
 from ebbinghaus_reviewer.config import default_db_path
 from ebbinghaus_reviewer.durations import format_interval, format_relative
+from ebbinghaus_reviewer.errors import ItemNotFoundError
 from ebbinghaus_reviewer.plumbob import mood_of
 from ebbinghaus_reviewer.presentation import (
     GRADE_HINTS,
@@ -26,7 +27,7 @@ from ebbinghaus_reviewer.presentation import (
     schedule_label,
 )
 from ebbinghaus_reviewer.scheduling import Grade, Strategy
-from ebbinghaus_reviewer.service import Clock, ItemNotFoundError, system_clock
+from ebbinghaus_reviewer.service import Clock, system_clock
 from ebbinghaus_reviewer.storage import Repository
 from ebbinghaus_reviewer.web import routes
 

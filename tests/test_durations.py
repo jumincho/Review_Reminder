@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from ebbinghaus_reviewer.durations import format_interval, format_relative, parse_duration
+from ebbinghaus_reviewer.errors import InvalidInputError
 
 
 @pytest.mark.parametrize(
@@ -27,7 +28,7 @@ def test_parse_duration(text: str, expected: timedelta) -> None:
 
 @pytest.mark.parametrize("text", ["", "10", "m", "-1d", "0m", "1 fortnight", "1mon", "1.5h"])
 def test_parse_duration_rejects_invalid_input(text: str) -> None:
-    with pytest.raises(ValueError, match="duration"):
+    with pytest.raises(InvalidInputError, match="duration"):
         parse_duration(text)
 
 

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
+from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.models import (
     EARLIEST_TIME,
     Item,
@@ -108,14 +109,14 @@ _E = TypeVar("_E", Strategy, Grade)
 
 
 class _Reader:
-    """Typed accessors that turn malformed input into precise ``ValueError``s."""
+    """Typed accessors that report malformed input with its location."""
 
     def __init__(self, data: Mapping[str, Any], where: str) -> None:
         self.data = data
         self.where = where
 
-    def fail(self, message: str) -> ValueError:
-        return ValueError(f"{self.where}: {message}")
+    def fail(self, message: str) -> InvalidInputError:
+        return InvalidInputError(f"{self.where}: {message}")
 
     def text(self, key: str) -> str:
         value = self.data.get(key)
@@ -175,13 +176,13 @@ class _Reader:
         value = self.text("title")
         try:
             return clean_title(value)
-        except ValueError as exc:
+        except InvalidInputError as exc:
             raise self.fail(str(exc)) from None
 
 
 def _load_review(raw: object, where: str) -> ImportedReview:
     if not isinstance(raw, Mapping):
-        raise ValueError(f"{where} must be an object")
+        raise InvalidInputError(f"{where} must be an object")
     read = _Reader(raw, where)
     return ImportedReview(
         reviewed_at=read.moment("reviewed_at"),
@@ -193,7 +194,7 @@ def _load_review(raw: object, where: str) -> ImportedReview:
 
 def _load_item(raw: object, where: str) -> ImportedItem:
     if not isinstance(raw, Mapping):
-        raise ValueError(f"{where} must be an object")
+        raise InvalidInputError(f"{where} must be an object")
     read = _Reader(raw, where)
     raw_reviews = raw.get("reviews", [])
     if not isinstance(raw_reviews, list):
@@ -223,15 +224,15 @@ def load(document: Any) -> list[ImportedItem]:
     """Validate an export document and return its items.
 
     Raises:
-        ValueError: If the document is not a compatible export.
+        InvalidInputError: If the document is not a compatible export.
     """
     if not isinstance(document, Mapping):
-        raise ValueError("export must be a JSON object")
+        raise InvalidInputError("export must be a JSON object")
     if document.get("format") != FORMAT:
-        raise ValueError(f"not an {FORMAT} export (missing or wrong 'format')")
+        raise InvalidInputError(f"not an {FORMAT} export (missing or wrong 'format')")
     if document.get("version") != VERSION:
-        raise ValueError(f"unsupported export version {document.get('version')!r}")
+        raise InvalidInputError(f"unsupported export version {document.get('version')!r}")
     raw_items = document.get("items")
     if not isinstance(raw_items, list):
-        raise ValueError("'items' must be a list")
+        raise InvalidInputError("'items' must be a list")
     return [_load_item(raw, f"items[{index}]") for index, raw in enumerate(raw_items)]

@@ -6,6 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.scheduling import (
     DEFAULT_EASE,
     DEFAULT_LADDER,
@@ -43,7 +44,7 @@ class TestGrade:
 
     @pytest.mark.parametrize("text", ["", "x", "5", "0", "ok"])
     def test_parse_rejects_unknown(self, text: str) -> None:
-        with pytest.raises(ValueError, match="unknown grade"):
+        with pytest.raises(InvalidInputError, match="unknown grade"):
             Grade.parse(text)
 
     def test_only_again_fails(self) -> None:

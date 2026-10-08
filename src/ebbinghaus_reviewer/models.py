@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
+from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.retention import estimated_retention
 from ebbinghaus_reviewer.scheduling import Grade, Schedule
 
@@ -35,13 +36,13 @@ def clean_title(title: str) -> str:
     """Collapse runs of whitespace (titles are one line) and check the length.
 
     Raises:
-        ValueError: If the title is blank or longer than :data:`MAX_TITLE_LENGTH`.
+        InvalidInputError: If the title is blank or longer than :data:`MAX_TITLE_LENGTH`.
     """
     cleaned = " ".join(title.split())
     if not cleaned:
-        raise ValueError("title must not be empty")
+        raise InvalidInputError("title must not be empty")
     if len(cleaned) > MAX_TITLE_LENGTH:
-        raise ValueError(f"title must be at most {MAX_TITLE_LENGTH} characters")
+        raise InvalidInputError(f"title must be at most {MAX_TITLE_LENGTH} characters")
     return cleaned
 
 

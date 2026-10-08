@@ -21,6 +21,7 @@ from enum import Enum
 from typing import ClassVar, Protocol
 
 from ebbinghaus_reviewer.durations import MONTH
+from ebbinghaus_reviewer.errors import InvalidInputError
 
 __all__ = [
     "DEFAULT_EASE",
@@ -60,12 +61,16 @@ class Grade(str, Enum):
 
     @classmethod
     def parse(cls, text: str) -> Grade:
-        """Parse a grade from its name, first letter or 1-4 position (``"g"``, ``"3"``)."""
+        """Parse a grade from its name, first letter or 1-4 position (``"g"``, ``"3"``).
+
+        Raises:
+            InvalidInputError: If ``text`` names no grade.
+        """
         key = text.strip().lower()
         for position, grade in enumerate(cls, start=1):
             if key in (grade.value, grade.value[0], str(position)):
                 return grade
-        raise ValueError(f"unknown grade {text!r}; expected one of again, hard, good, easy")
+        raise InvalidInputError(f"unknown grade {text!r}; expected one of again, hard, good, easy")
 
 
 _SM2_QUALITY = {Grade.AGAIN: 1, Grade.HARD: 3, Grade.GOOD: 4, Grade.EASY: 5}

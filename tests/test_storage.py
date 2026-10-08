@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from ebbinghaus_reviewer.errors import ItemNotFoundError
 from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Schedule, Strategy
 from ebbinghaus_reviewer.storage import SCHEMA_VERSION, DatabaseError, Repository
 
@@ -141,7 +142,7 @@ def test_update_of_a_missing_item_raises(repository: Repository) -> None:
     item = repository.get_item(item_id)
     assert item is not None
     repository.delete_item(item_id)
-    with pytest.raises(LookupError):
+    with pytest.raises(ItemNotFoundError):
         repository.update_item(item, updated_at=T0)
 
 

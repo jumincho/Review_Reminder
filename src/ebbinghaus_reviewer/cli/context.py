@@ -12,10 +12,25 @@ import click
 from rich.console import Console
 
 from ebbinghaus_reviewer.config import default_db_path
-from ebbinghaus_reviewer.service import Clock, ItemNotFoundError, Reviewer, system_clock
-from ebbinghaus_reviewer.storage import DatabaseError, Repository
+from ebbinghaus_reviewer.errors import ItemNotFoundError, ReviewerError
+from ebbinghaus_reviewer.service import Clock, Reviewer, system_clock
+from ebbinghaus_reviewer.storage import Repository
 
-__all__ = ["AppContext", "pass_app"]
+__all__ = ["AppContext", "pass_app", "reported_errors"]
+
+
+@contextmanager
+def reported_errors() -> Iterator[None]:
+    """Report the errors meant for the user as command-line errors (exit status 1).
+
+    Anything else is a bug and keeps its traceback.
+    """
+    try:
+        yield
+    except ItemNotFoundError as exc:
+        raise click.ClickException(f"There is no item #{exc.item_id}.") from None
+    except ReviewerError as exc:
+        raise click.ClickException(str(exc)) from None
 
 
 @dataclass
@@ -39,19 +54,9 @@ class AppContext:
 
     @contextmanager
     def reviewer(self) -> Iterator[Reviewer]:
-        """Open the collection and report domain errors as command-line errors."""
-        try:
-            repository = Repository(self.collection_path)
-        except DatabaseError as exc:
-            raise click.ClickException(str(exc)) from None
-        try:
+        """Open the collection for one command, reporting errors with :func:`reported_errors`."""
+        with reported_errors(), Repository(self.collection_path) as repository:
             yield Reviewer(repository, clock=self.clock, tz=self.tz)
-        except ItemNotFoundError as exc:
-            raise click.ClickException(f"There is no item #{exc.item_id}.") from None
-        except ValueError as exc:
-            raise click.ClickException(str(exc)) from None
-        finally:
-            repository.close()
 
 
 pass_app = click.make_pass_decorator(AppContext, ensure=True)

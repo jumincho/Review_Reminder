@@ -5,7 +5,14 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from ebbinghaus_reviewer import Grade, ItemNotFoundError, Repository, Reviewer, Strategy
+from ebbinghaus_reviewer import (
+    Grade,
+    InvalidInputError,
+    ItemNotFoundError,
+    Repository,
+    Reviewer,
+    Strategy,
+)
 from tests.support import KST, START, FakeClock
 
 MIN = timedelta(minutes=1)
@@ -44,14 +51,18 @@ class TestAdd:
             ({"title": "x" * 201}, "at most 200"),
             ({"title": "x", "studied_at": START + MIN}, "future"),
             ({"title": "x", "studied_at": datetime(1969, 12, 31, tzinfo=KST)}, "before 1970"),
-            ({"title": "x", "studied_at": datetime(2026, 1, 1)}, "timezone-aware"),
         ],
     )
     def test_invalid_input(
         self, reviewer: Reviewer, kwargs: dict[str, object], message: str
     ) -> None:
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(InvalidInputError, match=message):
             reviewer.add(**kwargs)  # type: ignore[arg-type]
+
+    def test_naive_times_are_a_programming_error(self, reviewer: Reviewer) -> None:
+        with pytest.raises(ValueError, match="timezone-aware") as excinfo:
+            reviewer.add("x", studied_at=datetime(2026, 1, 1))
+        assert not isinstance(excinfo.value, InvalidInputError)
 
 
 class TestReviewing:
@@ -161,7 +172,7 @@ class TestChanges:
         kept = reviewer.edit(item.id, notes="new notes")
         assert (kept.notes, kept.subject) == ("new notes", "subject")
         assert reviewer.edit(item.id, subject=None).subject is None
-        with pytest.raises(ValueError, match="empty"):
+        with pytest.raises(InvalidInputError, match="empty"):
             reviewer.edit(item.id, title=" ")
 
     def test_delete(self, reviewer: Reviewer) -> None:
@@ -207,7 +218,7 @@ class TestAgenda:
         ]
 
     def test_days_must_be_positive(self, reviewer: Reviewer) -> None:
-        with pytest.raises(ValueError, match="at least 1"):
+        with pytest.raises(InvalidInputError, match="at least 1"):
             reviewer.agenda(days=0)
 
 
@@ -293,7 +304,7 @@ class TestExportImport:
         document["items"].append({**document["items"][0], **broken})
         with Repository() as other:
             target = Reviewer(other, clock=FakeClock(), tz=KST)
-            with pytest.raises(ValueError, match=message):
+            with pytest.raises(InvalidInputError, match=message):
                 target.import_data(document)
             assert target.items() == []
 

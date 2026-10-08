@@ -20,9 +20,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from ebbinghaus_reviewer import __version__
+from ebbinghaus_reviewer.errors import InvalidInputError, ItemNotFoundError
 from ebbinghaus_reviewer.plumbob import Mood, collection_mood, mood_of
 from ebbinghaus_reviewer.scheduling import Grade, Strategy
-from ebbinghaus_reviewer.service import Clock, ItemNotFoundError, Reviewer
+from ebbinghaus_reviewer.service import Clock, Reviewer
 from ebbinghaus_reviewer.storage import Repository
 from ebbinghaus_reviewer.web.chart import curve_chart
 
@@ -174,7 +175,7 @@ def add_item(
 ) -> HTMLResponse | RedirectResponse:
     try:
         reviewer.add(title, notes=notes, subject=subject or None, strategy=strategy)
-    except ValueError as exc:
+    except InvalidInputError as exc:
         draft = {"title": title, "notes": notes, "subject": subject, "strategy": strategy}
         context = _items_context(reviewer, None, error=str(exc), draft=draft)
         return render(request, "items.html", context, status_code=400)
@@ -197,7 +198,7 @@ def edit_item(
 ) -> HTMLResponse | RedirectResponse:
     try:
         reviewer.edit(item_id, title=title, notes=notes, subject=subject or None)
-    except ValueError as exc:
+    except InvalidInputError as exc:
         context = _item_context(reviewer, item_id, error=str(exc))
         return render(request, "item.html", context, status_code=400)
     return _redirect(f"/items/{item_id}")
