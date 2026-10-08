@@ -1,14 +1,60 @@
-"""Immutable domain records returned by the service layer."""
+"""Immutable domain records, and the rules for the text an item holds."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from ebbinghaus_reviewer.retention import estimated_retention
 from ebbinghaus_reviewer.scheduling import Grade, Schedule
 
-__all__ = ["AgendaDay", "Item", "Review", "Stats"]
+__all__ = [
+    "EARLIEST_TIME",
+    "MAX_TITLE_LENGTH",
+    "AgendaDay",
+    "Item",
+    "Review",
+    "Stats",
+    "clean_notes",
+    "clean_subject",
+    "clean_title",
+]
+
+MAX_TITLE_LENGTH = 200
+"""Longest title, in characters, once runs of whitespace are collapsed."""
+
+EARLIEST_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
+"""Nothing can have been studied or reviewed before this.
+
+The bound keeps all date arithmetic in range: an item studied in the year 1
+would be due before ``datetime.min`` once converted to a zone west of UTC.
+"""
+
+
+def clean_title(title: str) -> str:
+    """Collapse runs of whitespace (titles are one line) and check the length.
+
+    Raises:
+        ValueError: If the title is blank or longer than :data:`MAX_TITLE_LENGTH`.
+    """
+    cleaned = " ".join(title.split())
+    if not cleaned:
+        raise ValueError("title must not be empty")
+    if len(cleaned) > MAX_TITLE_LENGTH:
+        raise ValueError(f"title must be at most {MAX_TITLE_LENGTH} characters")
+    return cleaned
+
+
+def clean_subject(subject: str | None) -> str | None:
+    """Collapse runs of whitespace; a blank subject means no subject."""
+    if subject is None:
+        return None
+    return " ".join(subject.split()) or None
+
+
+def clean_notes(notes: str) -> str:
+    """Strip surrounding whitespace; line breaks inside the notes are kept."""
+    return notes.strip()
 
 
 @dataclass(frozen=True)

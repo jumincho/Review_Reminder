@@ -13,7 +13,16 @@ from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any, Final
 
 from ebbinghaus_reviewer import transfer
-from ebbinghaus_reviewer.models import AgendaDay, Item, Review, Stats
+from ebbinghaus_reviewer.models import (
+    EARLIEST_TIME,
+    AgendaDay,
+    Item,
+    Review,
+    Stats,
+    clean_notes,
+    clean_subject,
+    clean_title,
+)
 from ebbinghaus_reviewer.scheduling import (
     Grade,
     LadderScheduler,
@@ -27,8 +36,6 @@ __all__ = ["Clock", "ItemNotFoundError", "Reviewer", "system_clock"]
 
 Clock = Callable[[], datetime]
 """A zero-argument callable returning the current, timezone-aware time."""
-
-MAX_TITLE_LENGTH: Final = 200
 
 
 def system_clock() -> datetime:
@@ -49,21 +56,6 @@ class _Unset:
 
 
 _UNSET: Final = _Unset()
-
-
-def _clean_title(title: str) -> str:
-    cleaned = " ".join(title.split())
-    if not cleaned:
-        raise ValueError("title must not be empty")
-    if len(cleaned) > MAX_TITLE_LENGTH:
-        raise ValueError(f"title must be at most {MAX_TITLE_LENGTH} characters")
-    return cleaned
-
-
-def _clean_subject(subject: str | None) -> str | None:
-    if subject is None:
-        return None
-    return " ".join(subject.split()) or None
 
 
 def _streak(days: set[date], today: date) -> int:
@@ -223,7 +215,8 @@ class Reviewer:
         """Record something you just studied (or studied at ``studied_at``).
 
         Raises:
-            ValueError: On an empty/too long title or a future ``studied_at``.
+            ValueError: On an empty or too long title, or a ``studied_at`` in
+                the future or before :data:`~ebbinghaus_reviewer.models.EARLIEST_TIME`.
         """
         now = self.now()
         if studied_at is None:
@@ -234,10 +227,12 @@ class Reviewer:
             studied = studied_at.astimezone(timezone.utc).replace(microsecond=0)
         if studied > now:
             raise ValueError("studied_at cannot be in the future")
+        if studied < EARLIEST_TIME:
+            raise ValueError(f"studied_at cannot be before {EARLIEST_TIME.year}")
         return self.repository.insert_item(
-            title=_clean_title(title),
-            notes=notes.strip(),
-            subject=_clean_subject(subject),
+            title=clean_title(title),
+            notes=clean_notes(notes),
+            subject=clean_subject(subject),
             schedule=self._schedulers[strategy].initial(studied),
             studied_at=studied,
             created_at=now,
@@ -290,9 +285,9 @@ class Reviewer:
             item = self.get(item_id)
             changed = replace(
                 item,
-                title=item.title if title is None else _clean_title(title),
-                notes=item.notes if notes is None else notes.strip(),
-                subject=item.subject if isinstance(subject, _Unset) else _clean_subject(subject),
+                title=item.title if title is None else clean_title(title),
+                notes=item.notes if notes is None else clean_notes(notes),
+                subject=item.subject if isinstance(subject, _Unset) else clean_subject(subject),
             )
             return self.repository.update_item(changed, updated_at=self.now())
 
@@ -313,7 +308,8 @@ class Reviewer:
     def import_data(self, document: Any) -> int:
         """Add every item of an export document; return how many were added.
 
-        Nothing is imported if any part of the document is invalid.
+        The whole document is validated first, so nothing is imported if any
+        part of it is invalid.
 
         Raises:
             ValueError: If the document is not a valid export.
@@ -323,9 +319,9 @@ class Reviewer:
         with self.repository.transaction():
             for entry in imported:
                 item = self.repository.insert_item(
-                    title=_clean_title(entry.title),
+                    title=entry.title,
                     notes=entry.notes,
-                    subject=_clean_subject(entry.subject),
+                    subject=entry.subject,
                     schedule=entry.schedule,
                     studied_at=entry.studied_at,
                     last_reviewed_at=entry.last_reviewed_at,

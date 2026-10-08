@@ -176,6 +176,10 @@ class TestSM2:
         assert schedule.interval == MAXIMUM_INTERVAL
         assert schedule.ease == pytest.approx(DEFAULT_EASE + 6.0)
 
+    def test_a_huge_ease_cannot_overflow_the_interval(self) -> None:
+        schedule = Schedule(Strategy.SM2, 5, 1e300, 30 * DAY, T0)
+        assert self.sm2.next(schedule, Grade.GOOD, T0).interval == MAXIMUM_INTERVAL
+
     def test_ease_is_floored(self) -> None:
         schedule = Schedule(Strategy.SM2, 5, 1.35, 10 * DAY, T0)
         assert self.sm2.next(schedule, Grade.HARD, T0).ease == MIN_EASE

@@ -1,19 +1,43 @@
-"""Versioned JSON export/import of a whole collection, including review history."""
+"""Versioned JSON export/import of a whole collection, including review history.
+
+An export is one JSON object::
+
+    {"format": "ebbinghaus-reviewer", "version": 1, "exported_at": "...",
+     "items": [{"title": "...", ..., "reviews": [{...}, ...]}, ...]}
+
+:func:`load` checks a document completely before anything is imported, and
+its errors name the offending field (``items[3].reviews[0]: 'grade' ...``).
+Values are held to what the app itself can produce, so an imported item can
+be shown, scheduled and exported again like any other.
+"""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
-from ebbinghaus_reviewer.models import Item, Review
-from ebbinghaus_reviewer.scheduling import Grade, Schedule, Strategy
+from ebbinghaus_reviewer.models import (
+    EARLIEST_TIME,
+    Item,
+    Review,
+    clean_notes,
+    clean_subject,
+    clean_title,
+)
+from ebbinghaus_reviewer.scheduling import MAXIMUM_INTERVAL, MIN_EASE, Grade, Schedule, Strategy
 
 __all__ = ["FORMAT", "VERSION", "ImportedItem", "ImportedReview", "dump", "load"]
 
 FORMAT = "ebbinghaus-reviewer"
 VERSION = 1
+
+_MAX_INTEGER = 2**63 - 1  # the largest integer SQLite stores
+_MAX_INTERVAL_SECONDS = int(MAXIMUM_INTERVAL.total_seconds())
+# A year short of the largest datetime, so converting to local time cannot overflow.
+_LATEST = datetime(9999, 1, 1, tzinfo=timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -28,7 +52,7 @@ class ImportedReview:
 
 @dataclass(frozen=True)
 class ImportedItem:
-    """An item (and its history) read from an export file."""
+    """An item (and its history) read from an export file, with its text cleaned."""
 
     title: str
     notes: str
@@ -102,17 +126,28 @@ class _Reader:
     def optional_text(self, key: str) -> str | None:
         return None if self.data.get(key) is None else self.text(key)
 
-    def integer(self, key: str, *, minimum: int) -> int:
+    def integer(self, key: str, *, minimum: int, maximum: int = _MAX_INTEGER) -> int:
         value = self.data.get(key)
-        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-            raise self.fail(f"'{key}' must be an integer >= {minimum}")
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise self.fail(f"'{key}' must be an integer")
+        if not minimum <= value <= maximum:
+            raise self.fail(f"'{key}' must be between {minimum} and {maximum}")
         return value
 
-    def number(self, key: str) -> float:
+    def number(self, key: str, *, minimum: float) -> float:
         value = self.data.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise self.fail(f"'{key}' must be a number")
-        return float(value)
+        try:
+            number = float(value)
+        except OverflowError:  # an integer too large for a float
+            number = math.inf
+        if not minimum <= number < math.inf:  # also rejects NaN
+            raise self.fail(f"'{key}' must be a finite number >= {minimum}")
+        return number
+
+    def interval(self, key: str) -> timedelta:
+        return timedelta(seconds=self.integer(key, minimum=1, maximum=_MAX_INTERVAL_SECONDS))
 
     def moment(self, key: str) -> datetime:
         try:
@@ -121,6 +156,8 @@ class _Reader:
             raise self.fail(f"'{key}' must be an ISO-8601 timestamp") from None
         if moment.tzinfo is None:
             raise self.fail(f"'{key}' must include a UTC offset")
+        if not EARLIEST_TIME <= moment < _LATEST:
+            raise self.fail(f"'{key}' must lie between the years {EARLIEST_TIME.year} and 9998")
         return moment
 
     def optional_moment(self, key: str) -> datetime | None:
@@ -133,6 +170,53 @@ class _Reader:
         except ValueError:
             allowed = ", ".join(member.value for member in enum)
             raise self.fail(f"'{key}' must be one of {allowed}") from None
+
+    def title(self) -> str:
+        value = self.text("title")
+        try:
+            return clean_title(value)
+        except ValueError as exc:
+            raise self.fail(str(exc)) from None
+
+
+def _load_review(raw: object, where: str) -> ImportedReview:
+    if not isinstance(raw, Mapping):
+        raise ValueError(f"{where} must be an object")
+    read = _Reader(raw, where)
+    return ImportedReview(
+        reviewed_at=read.moment("reviewed_at"),
+        grade=read.choice("grade", Grade),
+        scheduled_for=read.optional_moment("scheduled_for"),
+        interval=read.interval("interval_seconds"),
+    )
+
+
+def _load_item(raw: object, where: str) -> ImportedItem:
+    if not isinstance(raw, Mapping):
+        raise ValueError(f"{where} must be an object")
+    read = _Reader(raw, where)
+    raw_reviews = raw.get("reviews", [])
+    if not isinstance(raw_reviews, list):
+        raise read.fail("'reviews' must be a list")
+    return ImportedItem(
+        title=read.title(),
+        notes=clean_notes(read.optional_text("notes") or ""),
+        subject=clean_subject(read.optional_text("subject")),
+        schedule=Schedule(
+            strategy=read.choice("strategy", Strategy),
+            step=read.integer("step", minimum=0),
+            ease=read.number("ease", minimum=MIN_EASE),
+            interval=read.interval("interval_seconds"),
+            due_at=read.optional_moment("due_at"),
+        ),
+        studied_at=read.moment("studied_at"),
+        last_reviewed_at=read.optional_moment("last_reviewed_at"),
+        created_at=read.moment("created_at"),
+        reviews=tuple(
+            _load_review(review, f"{where}.reviews[{position}]")
+            for position, review in enumerate(raw_reviews)
+        ),
+    )
 
 
 def load(document: Any) -> list[ImportedItem]:
@@ -150,47 +234,4 @@ def load(document: Any) -> list[ImportedItem]:
     raw_items = document.get("items")
     if not isinstance(raw_items, list):
         raise ValueError("'items' must be a list")
-
-    items: list[ImportedItem] = []
-    for index, raw in enumerate(raw_items):
-        if not isinstance(raw, Mapping):
-            raise ValueError(f"items[{index}] must be an object")
-        read = _Reader(raw, f"items[{index}]")
-        title = read.text("title").strip()
-        if not title:
-            raise read.fail("'title' must not be empty")
-        raw_reviews = raw.get("reviews", [])
-        if not isinstance(raw_reviews, list):
-            raise read.fail("'reviews' must be a list")
-        reviews: list[ImportedReview] = []
-        for position, raw_review in enumerate(raw_reviews):
-            if not isinstance(raw_review, Mapping):
-                raise read.fail(f"reviews[{position}] must be an object")
-            review = _Reader(raw_review, f"items[{index}].reviews[{position}]")
-            reviews.append(
-                ImportedReview(
-                    reviewed_at=review.moment("reviewed_at"),
-                    grade=review.choice("grade", Grade),
-                    scheduled_for=review.optional_moment("scheduled_for"),
-                    interval=timedelta(seconds=review.integer("interval_seconds", minimum=1)),
-                )
-            )
-        items.append(
-            ImportedItem(
-                title=title,
-                notes=read.optional_text("notes") or "",
-                subject=(read.optional_text("subject") or "").strip() or None,
-                schedule=Schedule(
-                    strategy=read.choice("strategy", Strategy),
-                    step=read.integer("step", minimum=0),
-                    ease=read.number("ease"),
-                    interval=timedelta(seconds=read.integer("interval_seconds", minimum=1)),
-                    due_at=read.optional_moment("due_at"),
-                ),
-                studied_at=read.moment("studied_at"),
-                last_reviewed_at=read.optional_moment("last_reviewed_at"),
-                created_at=read.moment("created_at"),
-                reviews=tuple(reviews),
-            )
-        )
-    return items
+    return [_load_item(raw, f"items[{index}]") for index, raw in enumerate(raw_items)]

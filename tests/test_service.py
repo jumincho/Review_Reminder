@@ -43,6 +43,7 @@ class TestAdd:
             ({"title": "   "}, "must not be empty"),
             ({"title": "x" * 201}, "at most 200"),
             ({"title": "x", "studied_at": START + MIN}, "future"),
+            ({"title": "x", "studied_at": datetime(1969, 12, 31, tzinfo=KST)}, "before 1970"),
             ({"title": "x", "studied_at": datetime(2026, 1, 1)}, "timezone-aware"),
         ],
     )
@@ -277,13 +278,22 @@ class TestExportImport:
                 assert copied[title].review_count == item.review_count
             assert [r.grade for r in target.history(copied["first"].id)] == [Grade.GOOD]
 
-    def test_invalid_documents_import_nothing(self, reviewer: Reviewer) -> None:
+    @pytest.mark.parametrize(
+        ("broken", "message"),
+        [
+            ({"strategy": "leitner"}, r"items\[1\]: 'strategy' must be one of"),
+            ({"title": "x" * 201}, r"items\[1\]: title must be at most 200 characters"),
+        ],
+    )
+    def test_invalid_documents_import_nothing(
+        self, reviewer: Reviewer, broken: dict[str, object], message: str
+    ) -> None:
         reviewer.add("valid")
         document = reviewer.export_data()
-        document["items"].append({"title": "broken"})
+        document["items"].append({**document["items"][0], **broken})
         with Repository() as other:
             target = Reviewer(other, clock=FakeClock(), tz=KST)
-            with pytest.raises(ValueError, match=r"items\[1\]"):
+            with pytest.raises(ValueError, match=message):
                 target.import_data(document)
             assert target.items() == []
 

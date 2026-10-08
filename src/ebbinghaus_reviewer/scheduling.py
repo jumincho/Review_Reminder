@@ -232,10 +232,11 @@ class SM2Scheduler:
             interval = self.second_interval
         else:
             previous_days = schedule.interval / timedelta(days=1)
+            longest = self.maximum_interval // timedelta(days=1)
             # "If interval is a fraction, round it up to the nearest integer";
             # rounding to 6 places first keeps float noise from adding a day.
-            days = math.ceil(round(previous_days * schedule.ease, 6))
-            longest = self.maximum_interval // timedelta(days=1)
-            interval = timedelta(days=max(1, min(days, longest)))
+            # Capping before rounding up keeps a huge ease from overflowing.
+            days = math.ceil(round(min(previous_days * schedule.ease, longest), 6))
+            interval = timedelta(days=max(1, days))
         ease = max(MIN_EASE, schedule.ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
         return Schedule(Strategy.SM2, repetitions, round(ease, 4), interval, reviewed_at + interval)

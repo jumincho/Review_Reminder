@@ -126,15 +126,19 @@ class _TravellingClock:
 
 
 def seed_demo(repository: Repository, *, now: datetime) -> int:
-    """Add :data:`SAMPLES` with their review histories; return how many items were added."""
+    """Add :data:`SAMPLES` with their review histories; return how many items were added.
+
+    The samples are added in one transaction: all of them or none.
+    """
     clock = _TravellingClock(now)
     reviewer = Reviewer(repository, clock=clock)
-    for sample in SAMPLES:
-        clock.moment = now - sample.studied_ago
-        item = reviewer.add(
-            sample.title, notes=sample.notes, subject=sample.subject, strategy=sample.strategy
-        )
-        for ago, grade in sample.reviews:
-            clock.moment = now - ago
-            reviewer.grade(item.id, grade)
+    with repository.transaction():
+        for sample in SAMPLES:
+            clock.moment = now - sample.studied_ago
+            item = reviewer.add(
+                sample.title, notes=sample.notes, subject=sample.subject, strategy=sample.strategy
+            )
+            for ago, grade in sample.reviews:
+                clock.moment = now - ago
+                reviewer.grade(item.id, grade)
     return len(SAMPLES)

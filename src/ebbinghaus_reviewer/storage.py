@@ -2,7 +2,9 @@
 
 A :class:`Repository` owns one connection to one database file (or a private
 in-memory database). The schema is versioned with ``PRAGMA user_version`` and
-upgraded by forward-only migrations when a database is opened.
+upgraded by forward-only migrations when a database is opened. A database
+that is not ours (version 0 but already holding tables) is refused rather
+than having our tables added to it.
 
 Timestamps are stored as ISO-8601 UTC strings with second precision
 (``2026-09-23T07:30:00+00:00``), which also makes them sort correctly as text.
@@ -153,31 +155,42 @@ class Repository:
             self._conn = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         except (OSError, sqlite3.Error) as exc:
             raise DatabaseError(f"cannot open {self.path}: {exc}") from exc
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA foreign_keys = ON")
-        self._conn.execute("PRAGMA busy_timeout = 5000")
         try:
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA foreign_keys = ON")
+            self._conn.execute("PRAGMA busy_timeout = 5000")
             self._migrate()
-        except DatabaseError:
-            self._conn.close()
-            raise
         except sqlite3.DatabaseError as exc:
             self._conn.close()
             raise DatabaseError(
                 f"{self.path} is not an Ebbinghaus Reviewer database: {exc}"
             ) from exc
+        except BaseException:
+            self._conn.close()
+            raise
 
     def _migrate(self) -> None:
-        version = int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+        version = self.schema_version
         if version > SCHEMA_VERSION:
             raise DatabaseError(
                 f"{self.path} uses schema version {version}, but this release only "
                 f"understands up to {SCHEMA_VERSION}; please upgrade ebbinghaus-reviewer"
             )
+        if version == 0 and not self._is_empty():
+            # Some other program's database: adding our tables would change a
+            # file that was never meant to be handed over.
+            raise DatabaseError(
+                f"{self.path} is not an Ebbinghaus Reviewer database "
+                "(it already contains other tables)"
+            )
         for target, script in enumerate(_MIGRATIONS[version:], start=version + 1):
             # executescript() runs outside the implicit transaction machinery, so
             # the migration and its version bump are committed atomically here.
             self._conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {target}; COMMIT;")
+
+    def _is_empty(self) -> bool:
+        """Whether the database has no tables, indexes or views at all."""
+        return not self._conn.execute("SELECT EXISTS (SELECT 1 FROM sqlite_master)").fetchone()[0]
 
     # -- lifecycle -----------------------------------------------------------
 

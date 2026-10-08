@@ -58,17 +58,31 @@ def test_load_rejects_bad_envelopes(doc: Any, message: str) -> None:
         transfer.load(doc)
 
 
+def test_text_is_cleaned_like_typed_input() -> None:
+    [item] = transfer.load(document(title=" two\n words ", notes="  n \n", subject="   "))
+    assert (item.title, item.notes, item.subject) == ("two words", "n", None)
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"title": "  "}, "'title' must not be empty"),
+        ({"title": "  "}, r"items\[0\]: title must not be empty"),
+        ({"title": "x" * 201}, r"items\[0\]: title must be at most 200 characters"),
         ({"title": 3}, "'title' must be a string"),
         ({"strategy": "leitner"}, "'strategy' must be one of ladder, sm2"),
-        ({"step": -1}, "'step' must be an integer >= 0"),
+        ({"step": -1}, "'step' must be between 0 and"),
+        ({"step": 2**63}, "'step' must be between 0 and 9223372036854775807"),
         ({"step": True}, "'step' must be an integer"),
         ({"ease": "high"}, "'ease' must be a number"),
-        ({"interval_seconds": 0}, "'interval_seconds' must be an integer >= 1"),
+        ({"ease": 1.0}, "'ease' must be a finite number >= 1.3"),
+        ({"ease": float("nan")}, "'ease' must be a finite number"),
+        ({"ease": float("inf")}, "'ease' must be a finite number"),
+        ({"ease": 10**400}, "'ease' must be a finite number"),
+        ({"interval_seconds": 0}, "'interval_seconds' must be between 1 and 3153600000"),
+        ({"interval_seconds": 10**14}, "'interval_seconds' must be between 1 and"),
         ({"due_at": "tomorrow"}, "'due_at' must be an ISO-8601 timestamp"),
+        ({"due_at": "9999-06-01T00:00:00+00:00"}, "'due_at' must lie between the years"),
+        ({"studied_at": "0001-01-01T00:00:00+00:00"}, "'studied_at' must lie between"),
         ({"studied_at": "2026-01-01T09:00:00"}, "'studied_at' must include a UTC offset"),
         ({"reviews": "none"}, "'reviews' must be a list"),
         ({"reviews": [1]}, r"reviews\[0\] must be an object"),
@@ -81,3 +95,10 @@ def test_load_rejects_bad_envelopes(doc: Any, message: str) -> None:
 def test_load_rejects_bad_items(overrides: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         transfer.load(document(**overrides))
+
+
+def test_errors_name_the_item() -> None:
+    doc = document()
+    doc["items"].append({**doc["items"][0], "ease": None})
+    with pytest.raises(ValueError, match=r"^items\[1\]: 'ease' must be a number$"):
+        transfer.load(doc)

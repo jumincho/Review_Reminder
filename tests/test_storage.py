@@ -173,12 +173,22 @@ def test_foreign_files_are_refused(tmp_path: Path) -> None:
         Repository(path)
 
 
-def test_unrelated_sqlite_databases_are_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("table", ["items (x)", "contacts (name)"])
+def test_other_programs_databases_are_refused_and_left_alone(tmp_path: Path, table: str) -> None:
     path = tmp_path / "other.sqlite3"
     with closing(sqlite3.connect(path)) as conn:
-        conn.execute("CREATE TABLE items (x)")
+        conn.execute(f"CREATE TABLE {table}")
+    before = path.read_bytes()
     with pytest.raises(DatabaseError, match="not an Ebbinghaus Reviewer database"):
         Repository(path)
+    assert path.read_bytes() == before
+
+
+def test_an_empty_file_is_adopted(tmp_path: Path) -> None:
+    path = tmp_path / "empty.sqlite3"
+    path.touch()
+    with Repository(path) as repo:
+        assert repo.schema_version == SCHEMA_VERSION
 
 
 def test_unopenable_paths_are_reported(tmp_path: Path) -> None:
