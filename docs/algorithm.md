@@ -67,7 +67,8 @@ Two small, documented choices:
   review is due one day later.
 * Intervals are capped at 100 years. Without a cap, a long streak of *easy*
   grades grows them exponentially until dates overflow (property-based tests
-  found exactly that).
+  found exactly that). The cap is applied before rounding up, so even an
+  absurd ease factor yields 100 years rather than an overflow.
 
 SM-2's optional step 7 - re-drilling every item graded below 4 within the same
 session - is not implemented; *hard* counts as a pass.

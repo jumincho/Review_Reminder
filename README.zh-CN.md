@@ -1,6 +1,6 @@
 <div align="center">
 
-🇺🇸 [English](README.md) | 🇨🇳 **简体中文** | 🇭🇰 [繁體中文](README.zh-HK.md) | 🇯🇵 [日本語](README.ja.md) | 🇰🇷 [한국어](README.ko.md)
+🇺🇸 [English](README.md) | 🇰🇷 [한국어](README.ko.md) | 🇨🇳 **简体中文** | 🇭🇰 [繁體中文](README.zh-HK.md) | 🇯🇵 [日本語](README.ja.md)
 
 <img src="src/ebbinghaus_reviewer/web/static/icon.svg" width="64" height="64" alt="">
 
@@ -29,7 +29,7 @@
 - **终端工作流。** 提供 `add`、`due`、交互式的 `review`、`agenda`、`stats`、`show`、`edit`、`restart` 等命令，并以易读的表格展示结果。
 - **本地 Web 应用。** 包括仪表盘、在你尝试回忆之前隐藏笔记的复习界面、带复习历史和遗忘曲线图的条目页面，以及日程页面。无需 JavaScript 即可使用，也支持深色模式。
 - **复习日志。** 每次复习都会连同评分一起记录，并注明是提前还是逾期完成；连续复习天数和 30 天回忆率都据此计算。
-- **本地优先。** 你的全部数据都保存在用户数据目录下的一个 SQLite 文件中，并支持带版本号的 JSON 导出/导入，方便备份或换电脑时迁移。
+- **本地优先。** 你的全部数据都保存在用户数据目录下的一个 SQLite 文件中，并支持带版本号的 JSON 导出/导入，方便备份或换电脑时迁移。导入时会先完整检查整个文件，确认无误后才添加条目。
 - **为长期维护而构建。** 调度规则均为纯函数，并经过基于属性的测试。数据库 schema 带有版本号并通过迁移升级，类型标注通过 mypy 严格模式检查，CI 覆盖 Python 3.10–3.14。
 
 ## 快速开始
@@ -99,26 +99,26 @@ Saturday 2026-09-26
 | `ebbinghaus grade ID {again,hard,good,easy}` | 不经交互式提示，直接记录一次复习。 |
 | `ebbinghaus list [-s SUBJECT] [--active]` | 列出所有条目及其复习安排。 |
 | `ebbinghaus show ID` | 显示单个条目及其完整的复习历史。 |
-| `ebbinghaus agenda [--days N]` | 按天列出接下来的复习。 |
+| `ebbinghaus agenda [--days N] [-s SUBJECT]` | 按天列出接下来的复习；逾期的条目算在今天。 |
 | `ebbinghaus stats` | 显示总数、到期数量、连续复习天数和 30 天回忆率。 |
-| `ebbinghaus edit ID [--title] [--notes] [--subject \| --clear-subject]` | 修改条目的文字内容；复习安排保持不变。 |
-| `ebbinghaus restart ID [--strategy ...]` | 让条目的复习安排从头开始，可同时切换策略。 |
+| `ebbinghaus edit ID [--title TITLE] [-n NOTES] [-s SUBJECT \| --clear-subject]` | 修改条目的文字内容；复习安排保持不变。 |
+| `ebbinghaus restart ID [--strategy ladder\|sm2]` | 让条目的复习安排从头开始，可同时切换策略。 |
 | `ebbinghaus delete ID [-y]` | 删除条目及其历史记录。 |
 | `ebbinghaus export [-o FILE]` / `ebbinghaus import FILE` | 以 JSON 格式备份或恢复集合。 |
 | `ebbinghaus demo [--force]` | 载入示例集合；加上 `--force` 时，即使数据库不为空也会添加。 |
-| `ebbinghaus serve [--host] [--port]` | 运行 Web 应用（需要 `web` 可选依赖）。 |
+| `ebbinghaus serve [--host HOST] [--port PORT]` | 运行 Web 应用（需要 `web` 可选依赖）。 |
 
-每个命令都支持 `--help`。集合保存在所用平台的用户数据目录中（例如 Linux 上的 `~/.local/share/ebbinghaus-reviewer/`）；如需使用多个集合，可以用 `--db` 或 `EBBINGHAUS_DB` 环境变量指向另一个文件。
+每个命令都支持 `--help`。集合保存在所用平台的用户数据目录中（例如 Linux 上的 `~/.local/share/ebbinghaus-reviewer/`）；如需使用多个集合，可以用 `--db` 或 `EBBINGHAUS_DB` 环境变量指向另一个文件。如果指向的是其他程序的数据库文件，它会拒绝打开，而不会修改该文件。
 
 ## Web 应用
 
-`ebbinghaus serve` 会启动一个本地 Web 应用，它与命令行使用同一个 SQLite 文件，因此你可以在终端里记录、在浏览器里复习。页面包括：**今日**（*Today*），显示整个集合的 Plumbob、统计信息、到期条目并提供快速添加；**复习**（*Review*），一次显示一张卡片，笔记在你展开之前保持隐藏；**条目**（*Items*），可按科目筛选；**条目页面**，包含 Plumbob、复习安排、历史记录以及编辑和重新开始功能；以及**日程**（*Agenda*）。
+`ebbinghaus serve` 会启动一个本地 Web 应用，它与命令行使用同一个 SQLite 文件，因此你可以在终端里记录、在浏览器里复习。页面包括：**今日**（*Today*），显示整个集合的 Plumbob、统计信息、到期条目并提供快速添加；**复习**（*Review*），一次显示一张卡片，笔记在你展开之前保持隐藏；**条目**（*Items*），可按科目筛选；**条目页面**，包含 Plumbob、复习安排、历史记录以及编辑、重新开始和删除功能；以及**日程**（*Agenda*）。
 
 <p align="center">
   <img src="docs/screenshots/item.png" width="80%" alt="条目页面，显示 Plumbob、复习安排信息和遗忘曲线图">
 </p>
 
-这个应用是为你自己的电脑设计的。它监听 `127.0.0.1`，而且没有账户体系，所以不要把它暴露在你不信任的网络中。
+这个应用是为你自己的电脑设计的：它监听 `127.0.0.1`，没有账户体系，并且会拒绝其他网站提交给它的表单。不要把它暴露在你不信任的网络中。
 
 ## 调度原理
 
@@ -133,7 +133,7 @@ ladder:  studied ─10 min─▶ ✓ ─1 day─▶ ✓ ─1 week─▶ ✓ ─1
 | 良好（*good*） | 上升一级 | 通过；简易度系数不变 |
 | 简单（*easy*） | 上升两级 | 通过；简易度系数 +0.10 |
 
-SM-2 的间隔依次为 1 天、6 天，之后为上一次的间隔 × 简易度系数，并向上取整。回忆概率的估算假设遗忘曲线呈指数形式，并且在条目到期时恰好降到 90%。当估算值降到 80% 以下时，Plumbob 会变成红色，大约是在条目到期后又过了一个间隔的时候。[`docs/algorithm.md`](docs/algorithm.md) 给出了完整规则、一个计算示例和参考文献，[`docs/architecture.md`](docs/architecture.md) 则介绍了分层结构、数据模型和时间处理。
+SM-2 的间隔依次为 1 天、6 天，之后为上一次的间隔 × 简易度系数，并向上取整。回忆概率的估算假设遗忘曲线呈指数形式，并且在条目到期时恰好降到 90%。当估算值降到 80% 以下时，Plumbob 会变成红色，大约是在条目到期后又过了一个间隔的时候。[`docs/algorithm.md`](docs/algorithm.md) 给出了完整规则、一个计算示例和参考文献，[`docs/architecture.md`](docs/architecture.md) 则介绍了分层结构、数据模型、错误报告和时间处理。
 
 ## 项目结构
 
@@ -143,15 +143,18 @@ ebbinghaus-reviewer/
 │   ├── scheduling.py     # 评分、阶梯与 SM-2 策略（纯函数）
 │   ├── retention.py      # 遗忘曲线估算
 │   ├── plumbob.py        # 《模拟人生》风格的 Plumbob：fresh、due、fading
-│   ├── models.py         # Item, Review, Stats, AgendaDay
+│   ├── durations.py      # 解析和显示 "10m"、"1w" 这样的时长
+│   ├── models.py         # Item, Review, Stats, AgendaDay，以及条目文字的规则
+│   ├── errors.py         # 报告给用户的错误
 │   ├── storage.py        # SQLite 存储库，支持 schema 迁移
 │   ├── service.py        # Reviewer：CLI 与 Web 共用的用例
 │   ├── transfer.py       # 带版本号的 JSON 导出 / 导入
-│   ├── presentation.py   # 共用的显示标签
-│   ├── cli.py            # `ebbinghaus` 命令
+│   ├── presentation.py   # CLI 与 Web 共用的显示标签
+│   ├── config.py         # 集合的存放位置
 │   ├── demo.py           # 示例集合
-│   └── web/              # FastAPI 应用、Jinja2 模板、CSS
-├── tests/                # pytest + Hypothesis，每层一个模块
+│   ├── cli/              # `ebbinghaus` 命令，每组命令一个模块
+│   └── web/              # FastAPI 应用：路由、图表、Jinja2 模板、CSS
+├── tests/                # pytest + Hypothesis；tests/cli 和 tests/web 与包结构对应
 ├── docs/                 # 算法、架构、截图、演示幻灯片
 └── pyproject.toml
 ```

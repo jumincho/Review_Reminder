@@ -1,6 +1,6 @@
 <div align="center">
 
-🇺🇸 [English](README.md) | 🇨🇳 [简体中文](README.zh-CN.md) | 🇭🇰 **繁體中文** | 🇯🇵 [日本語](README.ja.md) | 🇰🇷 [한국어](README.ko.md)
+🇺🇸 [English](README.md) | 🇰🇷 [한국어](README.ko.md) | 🇨🇳 [简体中文](README.zh-CN.md) | 🇭🇰 **繁體中文** | 🇯🇵 [日本語](README.ja.md)
 
 <img src="src/ebbinghaus_reviewer/web/static/icon.svg" width="64" height="64" alt="">
 
@@ -29,7 +29,7 @@
 - **終端機工作流程。** 提供 `add`、`due`、互動式的 `review`、`agenda`、`stats`、`show`、`edit`、`restart` 等指令，並以易讀的表格顯示結果。
 - **本機網頁應用程式。** 設有儀表板、在你嘗試回想之前會隱藏筆記的溫習介面、附有溫習紀錄及遺忘曲線圖表的條目頁面，以及日程表。毋須 JavaScript 亦能運作，並支援深色模式。
 - **溫習日誌。** 每次溫習都會連同評分記錄下來，並註明是提早還是逾期完成；連續溫習日數及 30 日回想率均據此計算。
-- **本機優先。** 你的所有數據都儲存在用戶數據目錄中的一個 SQLite 檔案內，並支援附有版本號的 JSON 匯出／匯入，方便備份或轉用另一部電腦。
+- **本機優先。** 你的所有數據都儲存在用戶數據目錄中的一個 SQLite 檔案內，並支援附有版本號的 JSON 匯出／匯入，方便備份或轉用另一部電腦。匯入時會先完整檢查整個檔案，確認無誤後才加入條目。
 - **為長遠維護而打造。** 排程規則均為純函數，並經過基於屬性的測試。數據庫 schema 設有版本號並透過遷移升級，類型註解通過 mypy 嚴格模式檢查，CI 涵蓋 Python 3.10–3.14。
 
 ## 快速開始
@@ -99,26 +99,26 @@ Saturday 2026-09-26
 | `ebbinghaus grade ID {again,hard,good,easy}` | 毋須經過互動提示，直接記錄一次溫習。 |
 | `ebbinghaus list [-s SUBJECT] [--active]` | 列出所有條目及其排程。 |
 | `ebbinghaus show ID` | 顯示單一條目及其完整溫習紀錄。 |
-| `ebbinghaus agenda [--days N]` | 按日列出即將進行的溫習。 |
+| `ebbinghaus agenda [--days N] [-s SUBJECT]` | 按日列出即將進行的溫習；逾期的條目會算在今日。 |
 | `ebbinghaus stats` | 顯示總數、到期數量、連續溫習日數及 30 日回想率。 |
-| `ebbinghaus edit ID [--title] [--notes] [--subject \| --clear-subject]` | 修改條目的文字；排程維持不變。 |
-| `ebbinghaus restart ID [--strategy ...]` | 讓條目的排程從頭開始，並可同時切換策略。 |
+| `ebbinghaus edit ID [--title TITLE] [-n NOTES] [-s SUBJECT \| --clear-subject]` | 修改條目的文字；排程維持不變。 |
+| `ebbinghaus restart ID [--strategy ladder\|sm2]` | 讓條目的排程從頭開始，並可同時切換策略。 |
 | `ebbinghaus delete ID [-y]` | 刪除條目及其紀錄。 |
 | `ebbinghaus export [-o FILE]` / `ebbinghaus import FILE` | 以 JSON 格式備份或還原集合。 |
 | `ebbinghaus demo [--force]` | 載入範例集合；加上 `--force` 時，即使數據庫並非空的亦會加入。 |
-| `ebbinghaus serve [--host] [--port]` | 執行網頁應用程式（需要 `web` 可選依賴）。 |
+| `ebbinghaus serve [--host HOST] [--port PORT]` | 執行網頁應用程式（需要 `web` 可選依賴）。 |
 
-每個指令都有 `--help`。集合儲存在你所用平台的用戶數據目錄中（例如 Linux 上的 `~/.local/share/ebbinghaus-reviewer/`）；如要使用多個集合，可透過 `--db` 或 `EBBINGHAUS_DB` 環境變數指向另一個檔案。
+每個指令都有 `--help`。集合儲存在你所用平台的用戶數據目錄中（例如 Linux 上的 `~/.local/share/ebbinghaus-reviewer/`）；如要使用多個集合，可透過 `--db` 或 `EBBINGHAUS_DB` 環境變數指向另一個檔案。若指向的是其他程式的數據庫檔案，它會拒絕開啟，絕不會修改該檔案。
 
 ## 網頁應用程式
 
-`ebbinghaus serve` 會啟動一個本機網頁應用程式，與命令列共用同一個 SQLite 檔案，因此你可以在終端機記錄、在瀏覽器溫習。頁面包括：**今日**（*Today*），顯示整個集合的 Plumbob、統計數據及到期條目，並可快速新增；**溫習**（*Review*），每次顯示一張卡片，筆記在你打開之前會一直隱藏；**條目**（*Items*），可按科目篩選；**條目頁面**，包括 Plumbob、排程、紀錄、編輯及重新開始；還有**日程表**（*Agenda*）。
+`ebbinghaus serve` 會啟動一個本機網頁應用程式，與命令列共用同一個 SQLite 檔案，因此你可以在終端機記錄、在瀏覽器溫習。頁面包括：**今日**（*Today*），顯示整個集合的 Plumbob、統計數據及到期條目，並可快速新增；**溫習**（*Review*），每次顯示一張卡片，筆記在你打開之前會一直隱藏；**條目**（*Items*），可按科目篩選；**條目頁面**，包括 Plumbob、排程、紀錄、編輯、重新開始及刪除；還有**日程表**（*Agenda*）。
 
 <p align="center">
   <img src="docs/screenshots/item.png" width="80%" alt="條目頁面，顯示 Plumbob、排程資料及遺忘曲線圖表">
 </p>
 
-此應用程式是為你自己的電腦而設。它監聽 `127.0.0.1`，亦沒有帳戶系統，所以切勿把它暴露在你不信任的網絡上。
+此應用程式是為你自己的電腦而設：它監聽 `127.0.0.1`，沒有帳戶系統，並會拒絕其他網站提交給它的表格。切勿把它暴露在你不信任的網絡上。
 
 ## 排程運作方式
 
@@ -133,7 +133,7 @@ ladder:  studied ─10 min─▶ ✓ ─1 day─▶ ✓ ─1 week─▶ ✓ ─1
 | 良好（*good*） | 上升一級 | 通過；容易度因子不變 |
 | 簡單（*easy*） | 上升兩級 | 通過；容易度因子 +0.10 |
 
-SM-2 的間隔依次為 1 日、6 日，其後為上一次的間隔 × 容易度因子，並向上取整。回想機率的估算假設遺忘曲線呈指數形式，並在條目到期時剛好降至 90%。當估算值跌至 80% 以下時，Plumbob 會變成紅色，大約是條目到期後再過一個間隔的時候。[`docs/algorithm.md`](docs/algorithm.md) 載有完整規則、一個計算示例及參考文獻，[`docs/architecture.md`](docs/architecture.md) 則說明分層結構、數據模型及時間處理。
+SM-2 的間隔依次為 1 日、6 日，其後為上一次的間隔 × 容易度因子，並向上取整。回想機率的估算假設遺忘曲線呈指數形式，並在條目到期時剛好降至 90%。當估算值跌至 80% 以下時，Plumbob 會變成紅色，大約是條目到期後再過一個間隔的時候。[`docs/algorithm.md`](docs/algorithm.md) 載有完整規則、一個計算示例及參考文獻，[`docs/architecture.md`](docs/architecture.md) 則說明分層結構、數據模型、錯誤報告及時間處理。
 
 ## 項目結構
 
@@ -143,15 +143,18 @@ ebbinghaus-reviewer/
 │   ├── scheduling.py     # 評分、階梯及 SM-2 策略（純函數）
 │   ├── retention.py      # 遺忘曲線估算
 │   ├── plumbob.py        # 《模擬市民》風格的 Plumbob：fresh、due、fading
-│   ├── models.py         # Item, Review, Stats, AgendaDay
+│   ├── durations.py      # 解析及顯示 "10m"、"1w" 等時長
+│   ├── models.py         # Item, Review, Stats, AgendaDay，以及條目文字的規則
+│   ├── errors.py         # 向用戶報告的錯誤
 │   ├── storage.py        # SQLite 儲存庫，支援 schema 遷移
 │   ├── service.py        # Reviewer：CLI 與網頁版共用的使用案例
 │   ├── transfer.py       # 附版本號的 JSON 匯出／匯入
-│   ├── presentation.py   # 共用的顯示標籤
-│   ├── cli.py            # `ebbinghaus` 指令
+│   ├── presentation.py   # CLI 與網頁版共用的顯示標籤
+│   ├── config.py         # 集合的存放位置
 │   ├── demo.py           # 範例集合
-│   └── web/              # FastAPI 應用程式、Jinja2 模板、CSS
-├── tests/                # pytest + Hypothesis，每層一個模組
+│   ├── cli/              # `ebbinghaus` 指令，每組指令一個模組
+│   └── web/              # FastAPI 應用程式：路由、圖表、Jinja2 模板、CSS
+├── tests/                # pytest + Hypothesis；tests/cli 及 tests/web 與套件結構對應
 ├── docs/                 # 演算法、架構、截圖、簡報投影片
 └── pyproject.toml
 ```

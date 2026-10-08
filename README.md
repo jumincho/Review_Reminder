@@ -1,6 +1,6 @@
 <div align="center">
 
-🇺🇸 **English** | 🇨🇳 [简体中文](README.zh-CN.md) | 🇭🇰 [繁體中文](README.zh-HK.md) | 🇯🇵 [日本語](README.ja.md) | 🇰🇷 [한국어](README.ko.md)
+🇺🇸 **English** | 🇰🇷 [한국어](README.ko.md) | 🇨🇳 [简体中文](README.zh-CN.md) | 🇭🇰 [繁體中文](README.zh-HK.md) | 🇯🇵 [日本語](README.ja.md)
 
 <img src="src/ebbinghaus_reviewer/web/static/icon.svg" width="64" height="64" alt="">
 
@@ -42,9 +42,10 @@ is fresh, yellow once it is due and red when your memory of it is fading.
   forgetting-curve chart, and an agenda. It works without JavaScript and in
   dark mode.
 - **Review log.** Every review is recorded with its grade and whether it was
-  early or late, which drives streaks and the 30-day recall rate.
+  early or late; the log drives streaks and the 30-day recall rate.
 - **Local-first.** Your data is one SQLite file in your user data directory,
-  with versioned JSON export/import for backups or moving machines.
+  with versioned JSON export/import for backups or moving machines. An import
+  is checked in full before anything is added.
 - **Engineered to last.** The scheduling rules are pure and property-tested.
   The schema is versioned with migrations, types pass strict mypy, and CI
   covers Python 3.10–3.14.
@@ -118,19 +119,20 @@ Saturday 2026-09-26
 | `ebbinghaus grade ID {again,hard,good,easy}` | Record a review without the interactive prompt. |
 | `ebbinghaus list [-s SUBJECT] [--active]` | All items and their schedules. |
 | `ebbinghaus show ID` | One item with its full review history. |
-| `ebbinghaus agenda [--days N]` | Upcoming reviews day by day. |
+| `ebbinghaus agenda [--days N] [-s SUBJECT]` | Upcoming reviews day by day; overdue ones count as today. |
 | `ebbinghaus stats` | Totals, due counts, streak and 30-day recall rate. |
-| `ebbinghaus edit ID [--title] [--notes] [--subject \| --clear-subject]` | Change an item's text; its schedule is kept. |
-| `ebbinghaus restart ID [--strategy ...]` | Start an item's schedule over, optionally switching strategy. |
+| `ebbinghaus edit ID [--title TITLE] [-n NOTES] [-s SUBJECT \| --clear-subject]` | Change an item's text; its schedule is kept. |
+| `ebbinghaus restart ID [--strategy ladder\|sm2]` | Start an item's schedule over, optionally switching strategy. |
 | `ebbinghaus delete ID [-y]` | Delete an item and its history. |
 | `ebbinghaus export [-o FILE]` / `ebbinghaus import FILE` | Back up or restore the collection as JSON. |
 | `ebbinghaus demo [--force]` | Load the sample collection; `--force` adds it even if the database is not empty. |
-| `ebbinghaus serve [--host] [--port]` | Run the web app (needs the `web` extra). |
+| `ebbinghaus serve [--host HOST] [--port PORT]` | Run the web app (needs the `web` extra). |
 
 Every command has `--help`. The collection lives in your platform's user data
 directory (for example `~/.local/share/ebbinghaus-reviewer/` on Linux); point
 `--db` or the `EBBINGHAUS_DB` environment variable at another file to use
-several collections.
+several collections. A file that holds another program's database is refused,
+never modified.
 
 ## Web app
 
@@ -138,15 +140,16 @@ several collections.
 command line, so you can log in the terminal and review in the browser. Pages:
 **Today** (the collection's plumbob, statistics, due items, quick add),
 **Review** (one card at a time, notes hidden until you open them), **Items**
-(filter by subject), an **item page** (plumbob, schedule, history, edit and
-restart) and the **Agenda**.
+(filter by subject), an **item page** (plumbob, schedule, history, edit,
+restart and delete) and the **Agenda**.
 
 <p align="center">
   <img src="docs/screenshots/item.png" width="80%" alt="Item page with its plumbob, schedule facts and the forgetting-curve chart">
 </p>
 
-The app is meant for your own machine. It listens on `127.0.0.1` and has no
-accounts, so don't expose it to a network you don't trust.
+The app is meant for your own machine: it listens on `127.0.0.1`, has no
+accounts and refuses forms that other websites submit to it. Don't expose it
+to a network you don't trust.
 
 ## How scheduling works
 
@@ -165,10 +168,9 @@ SM-2 intervals go 1 day, 6 days, then the previous interval × the ease factor,
 rounded up. The recall estimate assumes an exponential forgetting curve that
 reaches 90% exactly when an item is due, and the plumbob turns red once it
 drops below 80%, roughly one interval after the item became due.
-[`docs/algorithm.md`](docs/algorithm.md)
-has the full rules, a worked example and references, and
-[`docs/architecture.md`](docs/architecture.md) describes the layers, data model
-and time handling.
+[`docs/algorithm.md`](docs/algorithm.md) has the full rules, a worked example
+and references, and [`docs/architecture.md`](docs/architecture.md) describes
+the layers, the data model, error reporting and time handling.
 
 ## Project structure
 
@@ -178,15 +180,18 @@ ebbinghaus-reviewer/
 │   ├── scheduling.py     # grades, ladder and SM-2 strategies (pure)
 │   ├── retention.py      # forgetting-curve estimate
 │   ├── plumbob.py        # the Sims-style plumbob: fresh, due, fading
-│   ├── models.py         # Item, Review, Stats, AgendaDay
+│   ├── durations.py      # "10m", "1w": parsing and display
+│   ├── models.py         # Item, Review, Stats, AgendaDay; rules for item text
+│   ├── errors.py         # the errors reported to the user
 │   ├── storage.py        # SQLite repository with schema migrations
 │   ├── service.py        # Reviewer: the use cases shared by CLI and web
 │   ├── transfer.py       # versioned JSON export / import
-│   ├── presentation.py   # shared display labels
-│   ├── cli.py            # the `ebbinghaus` command
+│   ├── presentation.py   # labels shared by CLI and web
+│   ├── config.py         # where the collection lives
 │   ├── demo.py           # sample collection
-│   └── web/              # FastAPI app, Jinja2 templates, CSS
-├── tests/                # pytest + Hypothesis, one module per layer
+│   ├── cli/              # the `ebbinghaus` command, one module per command group
+│   └── web/              # FastAPI app: routes, chart, Jinja2 templates, CSS
+├── tests/                # pytest + Hypothesis; tests/cli and tests/web mirror the packages
 ├── docs/                 # algorithm, architecture, screenshots, presentation slides
 └── pyproject.toml
 ```
