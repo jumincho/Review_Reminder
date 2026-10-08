@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from ebbinghaus_reviewer.errors import InvalidInputError
 
-__all__ = ["format_interval", "format_relative", "parse_duration"]
+__all__ = ["MONTH", "format_interval", "format_relative", "parse_duration"]
 
 MONTH = timedelta(days=30)
 """A "month" in review schedules is a fixed 30 days."""
@@ -52,12 +52,14 @@ def format_interval(interval: timedelta) -> str:
     """Format a schedule interval: ``"10 min"``, ``"5 h"``, ``"1 week"``, ``"16 days"``.
 
     Whole weeks below a month and whole 30-day months are named as such so the
-    classic ladder reads naturally (10 min, 1 day, 1 week, 1 month).
+    classic ladder reads naturally (10 min, 1 day, 1 week, 1 month). Each unit
+    is used until the rounded amount reaches the next one, so 59 min 50 s is
+    "1 h" rather than "60 min".
     """
     seconds = interval.total_seconds()
-    if seconds < 3600:
+    if round(seconds / 60) < 60:
         return f"{max(1, round(seconds / 60))} min"
-    if seconds < 86400:
+    if round(seconds / 3600) < 24:
         return f"{round(seconds / 3600)} h"
     days = round(seconds / 86400)
     if days % 30 == 0:

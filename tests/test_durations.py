@@ -46,6 +46,9 @@ def test_parse_duration_rejects_invalid_input(text: str) -> None:
         (timedelta(days=30), "1 month"),
         (timedelta(days=60), "2 months"),
         (timedelta(days=43), "43 days"),
+        # Each unit is used until the rounded amount reaches the next one.
+        (timedelta(minutes=59, seconds=40), "1 h"),
+        (timedelta(hours=23, minutes=50), "1 day"),
     ],
 )
 def test_format_interval(interval: timedelta, expected: str) -> None:

@@ -18,11 +18,16 @@ from ebbinghaus_reviewer import __version__
 from ebbinghaus_reviewer.config import default_db_path
 from ebbinghaus_reviewer.durations import format_interval, format_relative
 from ebbinghaus_reviewer.errors import ItemNotFoundError
+from ebbinghaus_reviewer.models import MAX_TITLE_LENGTH
 from ebbinghaus_reviewer.plumbob import mood_of
 from ebbinghaus_reviewer.presentation import (
     GRADE_HINTS,
+    MOOD_DESCRIPTIONS,
+    STRATEGY_LABELS,
+    day_label,
     due_label,
     interval_label,
+    percent_label,
     retention_label,
     schedule_label,
 )
@@ -46,14 +51,19 @@ def _templates(tz: tzinfo | None) -> Jinja2Templates:
     templates.env.filters["local"] = local
     templates.env.globals.update(
         version=__version__,
+        max_title_length=MAX_TITLE_LENGTH,
         grades=list(Grade),
         grade_hints=GRADE_HINTS,
         strategies=list(Strategy),
-        due_label=due_label,
-        schedule_label=schedule_label,
-        retention_label=retention_label,
-        interval_label=interval_label,
+        strategy_labels=STRATEGY_LABELS,
         mood_of=mood_of,
+        mood_descriptions=MOOD_DESCRIPTIONS,
+        day_label=day_label,
+        due_label=due_label,
+        interval_label=interval_label,
+        percent_label=percent_label,
+        retention_label=retention_label,
+        schedule_label=schedule_label,
         format_interval=format_interval,
         format_relative=format_relative,
     )

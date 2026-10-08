@@ -1,0 +1,8 @@
+{#- Pieces shared by the forms that add and edit items. -#}
+
+{#- Suggestions for a subject field (`list="subject-options"`): the subjects in use. -#}
+{% macro subject_options(subjects) -%}
+<datalist id="subject-options">
+  {%- for option in subjects %}<option value="{{ option }}">{% endfor -%}
+</datalist>
+{%- endmacro %}

@@ -30,29 +30,17 @@ FADING_BELOW = 0.8
 
 
 class Mood(str, Enum):
-    """The state a plumbob shows, from best to worst."""
+    """The state a plumbob shows, from best to worst.
+
+    How each state is drawn and described is up to the front ends (see
+    :mod:`ebbinghaus_reviewer.presentation`).
+    """
 
     FRESH = "fresh"
     DUE = "due"
     FADING = "fading"
 
-    @property
-    def style(self) -> str:
-        """The colour of the plumbob, as a Rich style."""
-        return _STYLES[self]
 
-    @property
-    def description(self) -> str:
-        """What the state means, in one sentence."""
-        return _DESCRIPTIONS[self]
-
-
-_STYLES = {Mood.FRESH: "green", Mood.DUE: "yellow", Mood.FADING: "bold red"}
-_DESCRIPTIONS = {
-    Mood.FRESH: "Fresh: nothing to review yet.",
-    Mood.DUE: "Due: review it now, while recall is still high.",
-    Mood.FADING: f"Fading: long overdue, estimated recall is below {FADING_BELOW:.0%}.",
-}
 _ORDER = list(Mood)
 
 

@@ -1,10 +1,11 @@
 {#- Form for logging a new item. Expects `subjects`; optional `draft` and `error`. -#}
+{% from "_forms.html" import subject_options %}
 <form class="stack" method="post" action="/items">
   <input type="hidden" name="next" value="{{ request.url.path }}">
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <label>
     <span>What did you study?</span>
-    <input name="title" required maxlength="200" autocomplete="off"
+    <input name="title" required maxlength="{{ max_title_length }}" autocomplete="off"
            placeholder="e.g. Krebs cycle: the eight intermediates"
            value="{{ draft.title if draft else '' }}">
   </label>
@@ -18,21 +19,18 @@
       <input name="subject" list="subject-options" autocomplete="off"
              value="{{ draft.subject if draft else '' }}">
     </label>
-    {% set chosen = draft.strategy.value if draft else "ladder" %}
+    {% set chosen = draft.strategy if draft else strategies[0] %}
     <label>
       <span>Schedule</span>
       <select name="strategy">
-        <option value="ladder" {% if chosen == "ladder" %}selected{% endif %}>
-          Ebbinghaus ladder: 10 min, 1 day, 1 week, 1 month
+        {% for strategy in strategies %}
+        <option value="{{ strategy.value }}" {% if strategy == chosen %}selected{% endif %}>
+          {{ strategy_labels[strategy] }}
         </option>
-        <option value="sm2" {% if chosen == "sm2" %}selected{% endif %}>
-          SM-2: adaptive intervals
-        </option>
+        {% endfor %}
       </select>
     </label>
   </div>
-  <datalist id="subject-options">
-    {% for option in subjects %}<option value="{{ option }}">{% endfor %}
-  </datalist>
+  {{ subject_options(subjects) }}
   <div><button class="button primary" type="submit">Add</button></div>
 </form>

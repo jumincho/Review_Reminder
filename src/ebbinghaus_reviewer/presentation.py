@@ -1,21 +1,63 @@
-"""Display helpers shared by the command line and the web app."""
+"""Words for the things the domain modules compute, shared by the CLI and the web app.
+
+The domain modules deal in enums, times and numbers; this module turns them
+into short English labels so that both front ends describe everything the
+same way. Styling (Rich colours, CSS classes) stays with each front end.
+"""
 
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import date, datetime, timedelta
 
 from ebbinghaus_reviewer.durations import format_interval, format_relative
 from ebbinghaus_reviewer.models import Item
+from ebbinghaus_reviewer.plumbob import FADING_BELOW, Mood
 from ebbinghaus_reviewer.scheduling import DEFAULT_LADDER, Grade, Strategy
 
-__all__ = ["GRADE_HINTS", "due_label", "interval_label", "retention_label", "schedule_label"]
+__all__ = [
+    "GRADE_HINTS",
+    "MOOD_DESCRIPTIONS",
+    "NO_VALUE",
+    "STRATEGY_LABELS",
+    "day_label",
+    "due_label",
+    "interval_label",
+    "percent_label",
+    "retention_label",
+    "schedule_label",
+    "timing_label",
+]
 
-GRADE_HINTS: dict[Grade, str] = {
+NO_VALUE = "—"
+"""Shown where a value does not apply, such as the recall of a mastered item."""
+
+GRADE_HINTS: Mapping[Grade, str] = {
     Grade.AGAIN: "forgot it - start over",
     Grade.HARD: "recalled with serious difficulty",
     Grade.GOOD: "recalled after some thought",
     Grade.EASY: "recalled instantly",
 }
+"""What each grade means, shown next to the grade buttons."""
+
+MOOD_DESCRIPTIONS: Mapping[Mood, str] = {
+    Mood.FRESH: "Fresh: nothing to review yet.",
+    Mood.DUE: "Due: review it now, while recall is still high.",
+    Mood.FADING: f"Fading: long overdue, estimated recall is below {FADING_BELOW:.0%}.",
+}
+"""What each plumbob state means, in one sentence."""
+
+STRATEGY_LABELS: Mapping[Strategy, str] = {
+    Strategy.LADDER: "Ebbinghaus ladder: "
+    + ", ".join(format_interval(rung) for rung in DEFAULT_LADDER),
+    Strategy.SM2: "SM-2: adaptive intervals",
+}
+"""The strategies as offered in a choice of schedule."""
+
+
+def percent_label(fraction: float | None) -> str:
+    """``0.93`` as ``"93%"``, and ``None`` as :data:`NO_VALUE`."""
+    return NO_VALUE if fraction is None else f"{fraction:.0%}"
 
 
 def schedule_label(item: Item, *, rungs: int = len(DEFAULT_LADDER), compact: bool = False) -> str:
@@ -45,11 +87,28 @@ def due_label(item: Item, now: datetime) -> str:
 
 
 def retention_label(item: Item, now: datetime) -> str:
-    """Estimated recall probability as a percentage, or an em dash once mastered."""
-    retention = item.retention(now)
-    return "—" if retention is None else f"{retention:.0%}"
+    """Estimated recall probability as a percentage (:data:`NO_VALUE` once mastered)."""
+    return percent_label(item.retention(now))
 
 
 def interval_label(item: Item) -> str:
     """The current scheduling interval, e.g. ``"1 week"``."""
     return format_interval(item.schedule.interval)
+
+
+def timing_label(reviewed_at: datetime, scheduled_for: datetime | None) -> str:
+    """How a review related to its due time: ``"on time"``, ``"2 days late"``, ``"3 h early"``.
+
+    :data:`NO_VALUE` for a review of an item that was not scheduled (mastered).
+    """
+    if scheduled_for is None:
+        return NO_VALUE
+    delta = reviewed_at - scheduled_for
+    if abs(delta) < timedelta(minutes=1):
+        return "on time"
+    return f"{format_interval(abs(delta))} {'late' if delta > timedelta() else 'early'}"
+
+
+def day_label(day: date, today: date) -> str:
+    """``"Today"``, ``"Tomorrow"`` or the weekday (``"Saturday"``) of a day in the agenda."""
+    return {0: "Today", 1: "Tomorrow"}.get((day - today).days, f"{day:%A}")

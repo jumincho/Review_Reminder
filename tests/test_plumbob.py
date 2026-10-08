@@ -62,10 +62,3 @@ def test_moods_only_get_worse_as_time_passes(later: timedelta) -> None:
         start: datetime = reviewer.now()
         moods = [mood_of(item, start + later * fraction) for fraction in (0, 0.25, 0.5, 1)]
     assert moods == sorted(moods, key=ORDER.index)
-
-
-def test_every_mood_has_a_style_and_a_description() -> None:
-    assert [mood.style for mood in Mood] == ["green", "yellow", "bold red"]
-    for mood in Mood:
-        assert mood.description.lower().startswith(mood.value)
-    assert f"{FADING_BELOW:.0%}" in Mood.FADING.description

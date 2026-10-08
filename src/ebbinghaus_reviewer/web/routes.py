@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import timedelta, tzinfo
+from datetime import tzinfo
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -231,7 +231,6 @@ def agenda(
         {
             "now": reviewer.now(),
             "today": today,
-            "tomorrow": today + timedelta(days=1),
             "days": days,
             "agenda": reviewer.agenda(days=days),
         },

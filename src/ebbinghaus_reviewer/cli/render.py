@@ -8,8 +8,8 @@ Markup is only used in fixed strings.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from datetime import date, datetime, timedelta
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date, datetime
 
 from rich.panel import Panel
 from rich.table import Table
@@ -18,7 +18,16 @@ from rich.text import Text
 from ebbinghaus_reviewer.durations import format_interval, format_relative
 from ebbinghaus_reviewer.models import Item, Review, Stats
 from ebbinghaus_reviewer.plumbob import Mood, mood_of
-from ebbinghaus_reviewer.presentation import due_label, retention_label, schedule_label
+from ebbinghaus_reviewer.presentation import (
+    MOOD_DESCRIPTIONS,
+    NO_VALUE,
+    day_label,
+    due_label,
+    percent_label,
+    retention_label,
+    schedule_label,
+    timing_label,
+)
 from ebbinghaus_reviewer.scheduling import Grade
 
 __all__ = [
@@ -46,10 +55,16 @@ GRADE_KEYS = "[a]gain  [h]ard  [g]ood  [e]asy"
 
 _ADD_HINT = "Add what you study with [bold]ebbinghaus add[/bold]."
 
+_MOOD_STYLES: Mapping[Mood, str] = {
+    Mood.FRESH: "green",
+    Mood.DUE: "yellow",
+    Mood.FADING: "bold red",
+}
+
 
 def plumbob(mood: Mood) -> Text:
     """The plumbob as a coloured diamond: green fresh, yellow due, red fading."""
-    return Text("◆", style=mood.style)
+    return Text("◆", style=_MOOD_STYLES[mood])
 
 
 def due_text(item: Item, now: datetime, *, prefix: bool = True) -> Text:
@@ -95,27 +110,17 @@ def item_panel(item: Item, now: datetime, local: LocalTime) -> Panel:
     details = Table.grid(padding=(0, 2))
     details.add_column(style="bold")
     details.add_column()
-    details.add_row("Subject", Text(item.subject or "-"))
+    details.add_row("Subject", Text(item.subject or NO_VALUE))
     details.add_row("Schedule", Text(schedule_label(item)))
     details.add_row("Interval", Text(format_interval(item.schedule.interval)))
     details.add_row("Next review", due_text(item, now))
     details.add_row("Recall now", Text(f"{retention_label(item, now)} (estimated)"))
-    details.add_row("Plumbob", Text.assemble(plumbob(mood), " ", mood.description))
+    details.add_row("Plumbob", Text.assemble(plumbob(mood), " ", MOOD_DESCRIPTIONS[mood]))
     details.add_row("Studied", Text(f"{local(item.studied_at):%Y-%m-%d %H:%M}"))
     details.add_row("Reviews", Text(f"{item.review_count} ({item.lapse_count} forgotten)"))
     if item.notes:
         details.add_row("Notes", Text(item.notes))
     return Panel(details, title=Text(f"#{item.id} {item.title}"), title_align="left")
-
-
-def _timing(reviewed_at: datetime, scheduled_for: datetime | None) -> str:
-    """How a review related to its due time: ``"on time"``, ``"2 days late"``, ``"3 h early"``."""
-    if scheduled_for is None:
-        return "-"
-    delta = reviewed_at - scheduled_for
-    if abs(delta) < timedelta(minutes=1):
-        return "on time"
-    return f"{format_interval(abs(delta))} {'late' if delta > timedelta() else 'early'}"
 
 
 def history_table(history: Sequence[Review], local: LocalTime) -> Table:
@@ -129,7 +134,7 @@ def history_table(history: Sequence[Review], local: LocalTime) -> Table:
         table.add_row(
             f"{local(review.reviewed_at):%Y-%m-%d %H:%M}",
             review.grade.value,
-            _timing(review.reviewed_at, review.scheduled_for),
+            timing_label(review.reviewed_at, review.scheduled_for),
             format_interval(review.interval),
         )
     return table
@@ -143,7 +148,10 @@ def review_card(item: Item, now: datetime, *, position: int, total: int) -> Pane
         title.append(f" · {item.subject}")
     subtitle = Text(f"{position}/{total} · {schedule_label(item)} · {due_label(item, now)}")
     return Panel(
-        Text(item.title, style="bold"), title=title, subtitle=subtitle, border_style=mood.style
+        Text(item.title, style="bold"),
+        title=title,
+        subtitle=subtitle,
+        border_style=_MOOD_STYLES[mood],
     )
 
 
@@ -173,14 +181,13 @@ def caught_up(upcoming: Item | None, now: datetime) -> Text:
 
 def agenda_heading(day: date, today: date) -> Text:
     """``Today``, ``Tomorrow`` or the weekday, followed by the date."""
-    heading = {0: "Today", 1: "Tomorrow"}.get((day - today).days, f"{day:%A}")
-    return Text.assemble((heading, "bold"), " ", (f"{day:%Y-%m-%d}", "dim"))
+    return Text.assemble((day_label(day, today), "bold"), " ", (f"{day:%Y-%m-%d}", "dim"))
 
 
 def agenda_line(item: Item, now: datetime, local: LocalTime) -> Text:
     """One scheduled review: plumbob, time (or ``overdue``), id, title and subject."""
     if item.due_at is None:
-        when = "-"
+        when = NO_VALUE
     elif item.due_at < now:
         when = "overdue"
     else:
@@ -197,7 +204,7 @@ def stats_table(stats: Stats, mood: Mood) -> Table:
     table = Table(show_header=False, box=None, padding=(0, 2))
     table.add_column(style="bold")
     table.add_column(justify="right")
-    recall = "-" if stats.recall_rate_30_days is None else f"{stats.recall_rate_30_days:.0%}"
+    recall = percent_label(stats.recall_rate_30_days)
     streak = f"{stats.streak_days} day{'s' if stats.streak_days != 1 else ''}"
     for label, value in (
         ("Items", str(stats.total)),

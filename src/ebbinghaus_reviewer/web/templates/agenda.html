@@ -11,7 +11,7 @@
   {% for entry in agenda %}
   <section class="day">
     <h2>
-      {% if entry.day == today %}Today{% elif entry.day == tomorrow %}Tomorrow{% else %}{{ entry.day.strftime("%A") }}{% endif %}
+      {{ day_label(entry.day, today) }}
       <span class="muted">{{ entry.day.isoformat() }}</span>
     </h2>
     <ul class="item-list">

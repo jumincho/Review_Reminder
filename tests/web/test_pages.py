@@ -73,10 +73,11 @@ def test_grade_redirects_only_to_local_paths(client: TestClient, reviewer: Revie
 
 
 def test_invalid_input(client: TestClient) -> None:
-    blank = client.post("/items", data={"title": "   ", "notes": "kept"})
+    blank = client.post("/items", data={"title": "   ", "notes": "kept", "strategy": "sm2"})
     assert blank.status_code == 400
     assert "title must not be empty" in blank.text
-    assert "kept" in blank.text  # the draft is preserved
+    assert "kept" in blank.text  # the draft is preserved, including the schedule
+    assert '<option value="sm2" selected>' in " ".join(blank.text.split())
     assert client.post("/items/1/grade", data={"grade": "perfect"}).status_code == 422
     missing = client.get("/items/99")
     assert missing.status_code == 404

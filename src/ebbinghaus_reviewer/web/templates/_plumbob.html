@@ -1,7 +1,7 @@
 {#- A Sims-style plumbob: its colour and face show how an item is doing (see plumbob.py). -#}
 {% macro plumbob(mood, size=20, label=none, big=false) -%}
 <svg class="plumbob plumbob-{{ mood.value }}{{ ' big' if big }}" viewBox="0 0 40 64" width="{{ '%.1f' | format(size * 40 / 64) }}" height="{{ size }}" role="img" aria-label="{{ label or 'Plumbob: ' ~ mood.value }}">
-  <title>{{ mood.description }}</title>
+  <title>{{ mood_descriptions[mood] }}</title>
   <polygon class="f1" points="20,1 1,32 8,32"/>
   <polygon class="f2" points="20,1 8,32 32,32"/>
   <polygon class="f3" points="20,1 32,32 39,32"/>

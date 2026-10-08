@@ -2,6 +2,7 @@
 {% block title %}{{ item.title }}{% endblock %}
 {% block content %}
 {% from "_plumbob.html" import plumbob %}
+{% from "_forms.html" import subject_options %}
 {% set mood = mood_of(item, now) %}
 <section class="intro with-plumbob">
   {{ plumbob(mood, 88, big=true) }}
@@ -11,7 +12,7 @@
       {% if item.subject %}<a class="tag" href="/items?subject={{ item.subject | urlencode }}">{{ item.subject }}</a>{% endif %}
     </p>
     <h1>{{ item.title }}</h1>
-    <p class="plumbob-note">{{ mood.description }}</p>
+    <p class="plumbob-note">{{ mood_descriptions[mood] }}</p>
   </div>
 </section>
 {% if item.notes %}<p class="notes">{{ item.notes }}</p>{% endif %}
@@ -44,7 +45,7 @@
     </svg>
     <figcaption>
       Estimated recall since the last review. It is scheduled to reach
-      {{ "%.0f%%" | format(chart.target * 100) }} exactly when the item is due.
+      {{ percent_label(chart.target) }} exactly when the item is due.
     </figcaption>
   </figure>
   {% endif %}
@@ -76,10 +77,10 @@
   <h2>Edit</h2>
   <form class="stack" method="post" action="/items/{{ item.id }}">
     {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-    <label>Title <input name="title" required maxlength="200" value="{{ item.title }}"></label>
+    <label>Title <input name="title" required maxlength="{{ max_title_length }}" value="{{ item.title }}"></label>
     <label>Notes <textarea name="notes" rows="3">{{ item.notes }}</textarea></label>
     <label>Subject <input name="subject" list="subject-options" value="{{ item.subject or '' }}"></label>
-    <datalist id="subject-options">{% for option in subjects %}<option value="{{ option }}">{% endfor %}</datalist>
+    {{ subject_options(subjects) }}
     <div><button class="button" type="submit">Save changes</button></div>
   </form>
 </section>
