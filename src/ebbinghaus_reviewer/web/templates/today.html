@@ -3,7 +3,7 @@
 {% block content %}
 {% from "_plumbob.html" import plumbob %}
 <section class="intro with-plumbob">
-  {{ plumbob(mood, 104, "Plumbob for today: " ~ mood.value, big=true) }}
+  <div class="plumbob-stage">{{ plumbob(mood, 6, "Plumbob for today: " ~ mood.value, big=true) }}</div>
   <div>
     <h1>Today</h1>
     {% if due %}
@@ -33,10 +33,7 @@
     <div><dt>Later today</dt><dd>{{ stats.due_later_today }}</dd></div>
     <div><dt>Reviewed today</dt><dd>{{ stats.reviews_today }}</dd></div>
     <div><dt>Streak</dt><dd>{{ stats.streak_days }} <small>day{{ "s" if stats.streak_days != 1 }}</small></dd></div>
-    <div>
-      <dt>30-day recall</dt>
-      <dd>{{ percent_label(stats.recall_rate_30_days) }}</dd>
-    </div>
+    <div><dt>30-day recall</dt><dd>{{ percent_label(stats.recall_rate_30_days) }}</dd></div>
     <div><dt>Mastered</dt><dd>{{ stats.mastered }} <small>of {{ stats.total }}</small></dd></div>
   </dl>
 </section>
@@ -47,13 +44,16 @@
   <ul class="item-list">
     {% for item in due %}
     <li>
-      {{ plumbob(mood_of(item, now), 22) }}
-      <a class="item-title" href="/items/{{ item.id }}">{{ item.title }}</a>
-      <span class="meta">
-        {% if item.subject %}<span class="tag">{{ item.subject }}</span>{% endif %}
-        {{ schedule_label(item) }} · <span class="overdue">{{ due_label(item, now) }}</span>
-        · recall ≈ {{ retention_label(item, now) }}
-      </span>
+      {{ plumbob(mood_of(item, now)) }}
+      <div>
+        <a class="item-title" href="/items/{{ item.id }}">{{ item.title }}</a>
+        <p class="meta">
+          {% if item.subject %}<span class="tag">{{ item.subject }}</span>{% endif %}
+          <span>{{ schedule_label(item) }}</span>
+          <span class="overdue">{{ due_label(item, now) }}</span>
+          <span>recall {{ retention_label(item, now) }}</span>
+        </p>
+      </div>
     </li>
     {% endfor %}
   </ul>

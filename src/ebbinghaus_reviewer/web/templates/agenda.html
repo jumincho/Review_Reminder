@@ -17,7 +17,7 @@
     <ul class="item-list">
       {% for item in entry.items %}
       <li>
-        {{ plumbob(mood_of(item, now), 20) }}
+        {{ plumbob(mood_of(item, now)) }}
         <span class="time {{ 'overdue' if item.due_at < now else '' }}">{{ "overdue" if item.due_at < now else item.due_at | local("%H:%M") }}</span>
         <a class="item-title" href="/items/{{ item.id }}">{{ item.title }}</a>
         {% if item.subject %}<span class="tag">{{ item.subject }}</span>{% endif %}

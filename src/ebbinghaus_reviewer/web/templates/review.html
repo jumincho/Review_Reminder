@@ -1,19 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Review{% endblock %}
+{% block head %}<script src="{{ url_for('static', path='review.js') }}" defer></script>{% endblock %}
 {% block content %}
 {% from "_plumbob.html" import plumbob %}
 {% if item %}
 <p class="muted">{{ remaining }} to go{% if subject %} in {{ subject }}{% endif %}</p>
 <article class="review-card">
-  <div class="card-plumbob">{{ plumbob(mood_of(item, now), 60) }}</div>
+  <div class="card-plumbob">{{ plumbob(mood_of(item, now), 4) }}</div>
   <p class="meta">
-    #{{ item.id }}
+    <span>#{{ item.id }}</span>
     {% if item.subject %}<span class="tag">{{ item.subject }}</span>{% endif %}
-    {{ schedule_label(item) }} · {{ due_label(item, now) }}
+    <span>{{ schedule_label(item) }}</span>
+    <span>{{ due_label(item, now) }}</span>
   </p>
-  <h1>{{ item.title }}</h1>
+  <h1 class="card-title">{{ item.title }}</h1>
   {% if item.notes %}
-  <details>
+  <details class="reveal">
     <summary>Recall it first, then show your notes</summary>
     <p class="notes">{{ item.notes }}</p>
   </details>
@@ -21,13 +23,15 @@
   <form class="grades" method="post" action="/items/{{ item.id }}/grade">
     <input type="hidden" name="next" value="/review{{ '?subject=' ~ (subject | urlencode) if subject else '' }}">
     {% for grade in grades %}
-    <button class="grade grade-{{ grade.value }}" type="submit" name="grade" value="{{ grade.value }}">
-      <span class="grade-name">{{ grade.value | capitalize }}</span>
+    <button class="grade grade-{{ grade.value }}" type="submit" name="grade" value="{{ grade.value }}" data-key="{{ grade.value[0] }}">
+      <span class="grade-name">{{ grade.value | capitalize }} <kbd>{{ grade.value[0] }}</kbd></span>
       <span class="grade-hint">{{ grade_hints[grade] }}</span>
+      {% if preview %}<span class="grade-next">{{ "mastered" if preview[grade].mastered else "next in " ~ next_review_label(preview[grade]) }}</span>{% endif %}
     </button>
     {% endfor %}
   </form>
 </article>
+<p class="muted keys">Keys: <kbd>a</kbd> <kbd>h</kbd> <kbd>g</kbd> <kbd>e</kbd> to grade, <kbd>space</kbd> to show the notes.</p>
 {% else %}
 <section class="intro">
   <h1>All caught up</h1>

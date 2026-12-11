@@ -15,8 +15,9 @@ from ebbinghaus_reviewer.retention import curve, recall_probability
 
 __all__ = ["CurveChart", "Tick", "curve_chart"]
 
-_WIDTH, _HEIGHT = 360, 190
-_LEFT, _RIGHT, _TOP, _BOTTOM = 40, 350, 12, 164
+_WIDTH, _HEIGHT = 360, 230
+# The space above the plot leaves room for the plumbob that marks "now".
+_LEFT, _RIGHT, _TOP, _BOTTOM = 40, 350, 52, 204
 _POINTS = 61
 
 

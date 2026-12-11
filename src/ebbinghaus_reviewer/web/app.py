@@ -14,14 +14,15 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ebbinghaus_reviewer import __version__
+from ebbinghaus_reviewer import __version__, sprites
 from ebbinghaus_reviewer.config import default_db_path
 from ebbinghaus_reviewer.durations import format_interval, format_relative
 from ebbinghaus_reviewer.errors import ItemNotFoundError, ReviewerError
 from ebbinghaus_reviewer.models import MAX_TITLE_LENGTH
-from ebbinghaus_reviewer.plumbob import mood_of
+from ebbinghaus_reviewer.plumbob import Mood, mood_of
 from ebbinghaus_reviewer.presentation import (
     GRADE_HINTS,
     MOOD_DESCRIPTIONS,
@@ -52,6 +53,19 @@ def _templates(tz: tzinfo | None) -> Jinja2Templates:
     def local(moment: datetime, fmt: str = "%Y-%m-%d %H:%M") -> str:
         return moment.astimezone(tz).strftime(fmt)
 
+    def plumbob_svg(
+        mood: Mood,
+        scale: int = 2,
+        label: str | None = None,
+        title: str | None = None,
+        css_class: str | None = None,
+    ) -> Markup:
+        # The sprite module escapes every value it puts into the markup.
+        return Markup(sprites.svg(mood, scale, label=label, title=title, css_class=css_class))
+
+    def plumbob_paths(mood: Mood) -> Markup:
+        return Markup(sprites.paths(mood))
+
     templates.env.filters["local"] = local
     templates.env.globals.update(
         version=__version__,
@@ -63,6 +77,9 @@ def _templates(tz: tzinfo | None) -> Jinja2Templates:
         strategy_names=STRATEGY_NAMES,
         next_review_label=next_review_label,
         mood_of=mood_of,
+        brand_mood=Mood.FRESH,
+        plumbob_svg=plumbob_svg,
+        plumbob_paths=plumbob_paths,
         mood_descriptions=MOOD_DESCRIPTIONS,
         day_label=day_label,
         due_label=due_label,

@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% endblock %} · Ebbinghaus Reviewer</title>
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} | Ebbinghaus Reviewer</title>
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
   <link rel="icon" href="{{ url_for('static', path='icon.svg') }}" type="image/svg+xml">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   {% set here = request.url.path %}
   <header class="site-header">
     <a class="brand" href="/">
-      <img src="{{ url_for('static', path='icon.svg') }}" alt="" width="28" height="28">
-      Ebbinghaus Reviewer
+      {{ plumbob_svg(brand_mood, 2) }}
+      <span>Ebbinghaus Reviewer</span>
     </a>
     <nav aria-label="Main">
       <a href="/" {% if here == "/" %}aria-current="page"{% endif %}>Today</a>
@@ -26,7 +28,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    Ebbinghaus Reviewer {{ version }} · reviews scheduled along the forgetting curve
+    <p>Ebbinghaus Reviewer {{ version }}. Your collection stays on this computer.</p>
   </footer>
 </body>
 </html>
