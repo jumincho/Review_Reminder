@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from ebbinghaus_reviewer.errors import InvalidInputError
-from ebbinghaus_reviewer.retention import estimated_retention
+from ebbinghaus_reviewer.retention import recall_probability
 from ebbinghaus_reviewer.scheduling import Grade, Schedule
 
 __all__ = [
@@ -67,11 +67,11 @@ class Item:
         return self.schedule.due_at is not None and self.schedule.due_at <= now
 
     def retention(self, now: datetime) -> float | None:
-        """Estimated recall probability at ``now`` (``None`` once mastered)."""
+        """Estimated chance of recall at ``now`` (``None`` once mastered)."""
         last_seen = self.schedule.last_seen_at
         if last_seen is None:
             return None
-        return estimated_retention(now - last_seen, self.schedule.interval)
+        return recall_probability(self.schedule, now - last_seen)
 
 
 @dataclass(frozen=True)

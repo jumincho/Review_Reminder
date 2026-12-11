@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ebbinghaus_reviewer.models import Item
-from ebbinghaus_reviewer.retention import TARGET_RETENTION, curve, estimated_retention
+from ebbinghaus_reviewer.retention import curve, recall_probability
 
 __all__ = ["CurveChart", "Tick", "curve_chart"]
 
@@ -39,7 +39,7 @@ class CurveChart:
         due_x: Where the item falls due.
         now_x, now_y: The current recall, or ``None`` when off the chart.
         y_ticks: Grid lines with percentage labels.
-        target: Recall at the due time (the curve's anchor).
+        target: Recall at the due time.
         description: A text alternative for screen readers.
     """
 
@@ -71,7 +71,7 @@ def curve_chart(item: Item, now: datetime) -> CurveChart | None:
     # Show at least two and a half intervals, and follow an overdue item a
     # little past "now", up to eight intervals.
     horizon = max(2.5, min(elapsed * 1.15, 8.0))
-    lowest = estimated_retention(interval * horizon, interval)
+    lowest = recall_probability(item.schedule, interval * horizon)
     floor = max(0.0, min(0.6, math.floor((lowest - 0.05) * 10) / 10))
 
     def x_of(fraction: float) -> float:
@@ -82,7 +82,8 @@ def curve_chart(item: Item, now: datetime) -> CurveChart | None:
 
     step = 0.1 if 1 - floor <= 0.5 else 0.2
     levels = (round(1 - i * step, 2) for i in range(round((1 - floor) / step) + 1))
-    retention = estimated_retention(now - last_seen, interval)
+    retention = recall_probability(item.schedule, now - last_seen)
+    target = recall_probability(item.schedule, interval)
     visible = 0 <= elapsed <= horizon
     return CurveChart(
         width=_WIDTH,
@@ -92,15 +93,15 @@ def curve_chart(item: Item, now: datetime) -> CurveChart | None:
         top=_TOP,
         bottom=_BOTTOM,
         points=" ".join(
-            f"{x_of(x)},{y_of(r)}" for x, r in curve(interval, horizon=horizon, points=_POINTS)
+            f"{x_of(x)},{y_of(r)}" for x, r in curve(item.schedule, horizon=horizon, points=_POINTS)
         ),
         due_x=x_of(1.0),
         now_x=x_of(elapsed) if visible else None,
         now_y=y_of(retention) if visible else None,
         y_ticks=tuple(Tick(y_of(level), f"{level:.0%}") for level in levels),
-        target=TARGET_RETENTION,
+        target=target,
         description=(
-            f"Estimated recall is {retention:.0%} now and is scheduled to be "
-            f"{TARGET_RETENTION:.0%} when the review is due."
+            f"Estimated recall is {retention:.0%} now and will be about "
+            f"{target:.0%} when the review is due."
         ),
     )

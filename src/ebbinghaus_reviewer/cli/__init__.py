@@ -1,8 +1,8 @@
-"""The ``ebbinghaus`` command line, a thin click + rich layer over the service.
+"""The ``ebbinghaus`` command line, a thin layer of click and rich over the service.
 
 * :mod:`.context` opens the collection for a command and turns domain errors
-  into command-line errors;
-* :mod:`.render` turns items, reviews and statistics into Rich renderables;
+  into command-line errors.
+* :mod:`.render` turns items, reviews and statistics into Rich renderables.
 * :mod:`.items`, :mod:`.reviewing` and :mod:`.collection` hold the commands,
   one module per group.
 """
@@ -33,10 +33,11 @@ __all__ = ["AppContext", "cli", "main"]
 )
 @pass_app
 def cli(app: AppContext, db_path: Path | None) -> None:
-    """Review what you study along the Ebbinghaus forgetting curve.
+    """Review what you study right before you would forget it.
 
-    Log an item right after you study it; it comes back for review at expanding
-    intervals, and each review is graded again, hard, good or easy.
+    Log an item right after you study it. It comes back for review at growing
+    intervals, set by the Ebbinghaus ladder, FSRS or SM-2, and you grade each
+    review again, hard, good or easy.
     """
     if db_path is not None:
         app.db_path = db_path
@@ -47,5 +48,5 @@ for _command in (*items.COMMANDS, *reviewing.COMMANDS, *collection.COMMANDS):
 
 
 def main() -> None:
-    """Console-script entry point."""
+    """Console script entry point."""
     cli()

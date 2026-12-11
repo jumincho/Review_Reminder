@@ -1,35 +1,42 @@
 """Scheduling strategies: pure functions from (schedule, grade, time) to the next schedule.
 
-Two strategies are provided:
+Three strategies are provided:
 
-* :class:`LadderScheduler` - the fixed *Ebbinghaus ladder*: review 10 minutes
+* :class:`LadderScheduler`, the fixed *Ebbinghaus ladder*: review 10 minutes
   after studying, then 1 day, 1 week and 1 month after each successful review.
   Climbing past the last rung marks the item mastered.
-* :class:`SM2Scheduler` - SuperMemo's adaptive SM-2 algorithm (Wozniak, 1990),
-  where intervals grow by a per-item *ease factor* learned from your grades.
+* :class:`FSRSScheduler`, the FSRS-6 memory model (see :mod:`.fsrs`). Each
+  item has a stability and a difficulty, and the next review is due when the
+  predicted chance of recall falls to 90%.
+* :class:`SM2Scheduler`, SuperMemo's classic SM-2 (Wozniak, 1990), where
+  intervals grow by a per-item *ease factor* learned from your grades.
 
-Both consume the same four-level :class:`Grade`. Nothing here touches a clock,
-a database or the network, so every rule is directly unit-testable.
+All three consume the same four-level :class:`Grade`. Nothing here touches a
+clock, a database or the network, so every rule is directly unit-testable.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import ClassVar, Protocol
 
-from ebbinghaus_reviewer.durations import MONTH
+from ebbinghaus_reviewer.durations import DAY, MONTH
 from ebbinghaus_reviewer.errors import InvalidInputError
+from ebbinghaus_reviewer.fsrs import Memory, Model, round_half_up
 
 __all__ = [
     "DEFAULT_EASE",
     "DEFAULT_LADDER",
+    "DESIRED_RETENTION",
     "MAXIMUM_INTERVAL",
     "MIN_EASE",
+    "FSRSScheduler",
     "Grade",
     "LadderScheduler",
+    "Memory",
     "SM2Scheduler",
     "Schedule",
     "Scheduler",
@@ -41,7 +48,7 @@ class Grade(str, Enum):
     """How well an item was recalled during a review."""
 
     AGAIN = "again"
-    """Forgotten: start over."""
+    """Forgotten."""
     HARD = "hard"
     """Recalled with serious difficulty."""
     GOOD = "good"
@@ -55,24 +62,32 @@ class Grade(str, Enum):
         return self is not Grade.AGAIN
 
     @property
+    def rating(self) -> int:
+        """The grade's position from 1 (again) to 4 (easy), as FSRS numbers them."""
+        return _RATING[self]
+
+    @property
     def sm2_quality(self) -> int:
-        """The SM-2 response quality (0-5 scale) this grade stands for."""
+        """The SM-2 response quality (on its 0 to 5 scale) this grade stands for."""
         return _SM2_QUALITY[self]
 
     @classmethod
     def parse(cls, text: str) -> Grade:
-        """Parse a grade from its name, first letter or 1-4 position (``"g"``, ``"3"``).
+        """Parse a grade from its name, first letter or position (``"good"``, ``"g"``, ``"3"``).
 
         Raises:
             InvalidInputError: If ``text`` names no grade.
         """
         key = text.strip().lower()
-        for position, grade in enumerate(cls, start=1):
-            if key in (grade.value, grade.value[0], str(position)):
+        for grade in cls:
+            if key in (grade.value, grade.value[0], str(grade.rating)):
                 return grade
-        raise InvalidInputError(f"unknown grade {text!r}; expected one of again, hard, good, easy")
+        raise InvalidInputError(
+            f"unknown grade {text!r}, expected again, hard, good or easy (or 1 to 4)"
+        )
 
 
+_RATING = {Grade.AGAIN: 1, Grade.HARD: 2, Grade.GOOD: 3, Grade.EASY: 4}
 _SM2_QUALITY = {Grade.AGAIN: 1, Grade.HARD: 3, Grade.GOOD: 4, Grade.EASY: 5}
 
 
@@ -80,25 +95,29 @@ class Strategy(str, Enum):
     """The scheduling algorithm an item follows."""
 
     LADDER = "ladder"
+    FSRS = "fsrs"
     SM2 = "sm2"
 
 
 DEFAULT_LADDER: tuple[timedelta, ...] = (
     timedelta(minutes=10),
-    timedelta(days=1),
+    DAY,
     timedelta(weeks=1),
     MONTH,
 )
 """The four review checkpoints: 10 min, 1 day, 1 week, 1 month."""
 
 DEFAULT_EASE = 2.5
-"""SM-2 ease factor of a new item."""
+"""SM-2 ease factor of a new item (carried, unused, by the other strategies)."""
 
 MIN_EASE = 1.3
 """SM-2 never lets the ease factor fall below this value."""
 
+DESIRED_RETENTION = 0.9
+"""FSRS schedules each review for the moment predicted recall falls to this."""
+
 MAXIMUM_INTERVAL = timedelta(days=36_500)
-"""Longest interval SM-2 will schedule (100 years)."""
+"""Longest interval the adaptive strategies schedule (100 years)."""
 
 
 @dataclass(frozen=True)
@@ -108,10 +127,11 @@ class Schedule:
     Attributes:
         strategy: The algorithm that produced this schedule.
         step: Ladder: index of the rung being waited on (``len(ladder)`` once
-            mastered). SM-2: consecutive successful reviews (``n``).
-        ease: SM-2 ease factor (carried unchanged by the ladder).
-        interval: Gap between the last study/review and ``due_at``.
+            mastered). SM-2 and FSRS: consecutive successful reviews.
+        ease: SM-2 ease factor (carried unchanged by the other strategies).
+        interval: Gap between the last study or review and ``due_at``.
         due_at: When the next review is due, or ``None`` once mastered.
+        memory: FSRS stability and difficulty (``None`` for the other strategies).
     """
 
     strategy: Strategy
@@ -119,6 +139,7 @@ class Schedule:
     ease: float
     interval: timedelta
     due_at: datetime | None
+    memory: Memory | None = None
 
     @property
     def mastered(self) -> bool:
@@ -147,7 +168,7 @@ class Scheduler(Protocol):
 
 @dataclass(frozen=True)
 class LadderScheduler:
-    """Fixed expanding intervals - the classic Ebbinghaus review ladder.
+    """Fixed expanding intervals, the classic Ebbinghaus review ladder.
 
     Each rung is the gap between two consecutive reviews:
 
@@ -192,6 +213,51 @@ class LadderScheduler:
 
 
 @dataclass(frozen=True)
+class FSRSScheduler:
+    """FSRS-6: review when the modelled chance of recall falls to 90%.
+
+    Logging a new item counts as its first exposure graded *good*, so a new
+    item starts with the FSRS-6 initial stability for *good* (about 2.3 days).
+    Each review then updates stability and difficulty with the FSRS-6
+    formulas (:class:`~ebbinghaus_reviewer.fsrs.Model`), using the time since
+    the previous review in fractional days. The next interval is the time
+    until recall falls to :attr:`desired_retention`, rounded to whole days,
+    at least one day and at most :attr:`maximum_interval`.
+
+    There are no separate learning steps and no interval fuzz. That matches
+    the reference implementation configured with ``learning_steps=()``,
+    ``relearning_steps=()`` and ``enable_fuzzing=False``.
+    """
+
+    strategy: ClassVar[Strategy] = Strategy.FSRS
+
+    model: Model = field(default_factory=Model)
+    desired_retention: float = DESIRED_RETENTION
+    maximum_interval: timedelta = MAXIMUM_INTERVAL
+
+    def __post_init__(self) -> None:
+        if not 0 < self.desired_retention < 1:
+            raise ValueError("desired_retention must lie strictly between 0 and 1")
+
+    def initial(self, studied_at: datetime) -> Schedule:
+        return self._schedule(0, self.model.initial(Grade.GOOD.rating), studied_at)
+
+    def next(self, schedule: Schedule, grade: Grade, reviewed_at: datetime) -> Schedule:
+        memory = schedule.memory or self.model.initial(Grade.GOOD.rating)
+        last_seen = schedule.last_seen_at
+        elapsed = 0.0 if last_seen is None else max(0.0, (reviewed_at - last_seen) / DAY)
+        memory = self.model.next(memory, grade.rating, elapsed)
+        step = schedule.step + 1 if grade.passed else 0
+        return self._schedule(step, memory, reviewed_at)
+
+    def _schedule(self, step: int, memory: Memory, start: datetime) -> Schedule:
+        longest = self.maximum_interval // DAY
+        days = self.model.interval_days(memory.stability, self.desired_retention)
+        interval = timedelta(days=min(max(1, round_half_up(min(days, longest))), longest))
+        return Schedule(Strategy.FSRS, step, DEFAULT_EASE, interval, start + interval, memory)
+
+
+@dataclass(frozen=True)
 class SM2Scheduler:
     """SuperMemo SM-2 (P. A. Wozniak, *Optimization of learning*, 1990).
 
@@ -200,18 +266,18 @@ class SM2Scheduler:
     1 day, then 6 days, then ``ceil(previous * EF)`` days, where ``EF`` is the
     ease factor *before* this review's update. The ease factor then moves by
     ``0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)`` and is floored at 1.3. A
-    failed review restarts the repetitions at a 1-day interval and leaves the
+    failed review restarts the repetitions at a 1 day interval and leaves the
     ease factor unchanged, as the specification prescribes.
 
-    A newly studied item is first due one day later, i.e. the study session
+    A newly studied item is first due one day later, so the study session
     counts as the initial presentation. Intervals are capped at
-    ``maximum_interval`` (100 years by default): without a cap a long run of
+    ``maximum_interval`` (100 years by default). Without a cap a long run of
     easy reviews grows them exponentially past what dates can represent.
     """
 
     strategy: ClassVar[Strategy] = Strategy.SM2
 
-    first_interval: timedelta = timedelta(days=1)
+    first_interval: timedelta = DAY
     second_interval: timedelta = timedelta(days=6)
     maximum_interval: timedelta = MAXIMUM_INTERVAL
 
@@ -236,11 +302,11 @@ class SM2Scheduler:
         elif repetitions == 2:
             interval = self.second_interval
         else:
-            previous_days = schedule.interval / timedelta(days=1)
-            longest = self.maximum_interval // timedelta(days=1)
-            # "If interval is a fraction, round it up to the nearest integer";
-            # rounding to 6 places first keeps float noise from adding a day.
-            # Capping before rounding up keeps a huge ease from overflowing.
+            previous_days = schedule.interval / DAY
+            longest = self.maximum_interval // DAY
+            # "If interval is a fraction, round it up to the nearest integer."
+            # Rounding to 6 places first keeps float noise from adding a day,
+            # and capping before rounding up keeps a huge ease from overflowing.
             days = math.ceil(round(min(previous_days * schedule.ease, longest), 6))
             interval = timedelta(days=max(1, days))
         ease = max(MIN_EASE, schedule.ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))

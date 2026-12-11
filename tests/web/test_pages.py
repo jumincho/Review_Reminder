@@ -96,7 +96,7 @@ def test_item_page_edit_restart_delete(
     assert page.status_code == 200
     assert "<svg" in page.text
     assert "Estimated recall is 100% now" in page.text
-    assert "ladder · step 2 of 4" in page.text
+    assert "Ladder, step 2 of 4" in page.text
 
     edited = client.post(
         f"/items/{item.id}", data={"title": "Treaty of Westphalia", "notes": "1648", "subject": ""}

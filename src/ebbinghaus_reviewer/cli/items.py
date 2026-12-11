@@ -18,14 +18,15 @@ __all__ = ["COMMANDS", "add", "delete", "edit", "list_items", "restart", "show"]
 
 _STRATEGIES = click.Choice([strategy.value for strategy in Strategy])
 _STRATEGY_HELP = (
-    "ladder: fixed reviews after 10 min, 1 day, 1 week and 1 month; "
-    "sm2: adaptive SuperMemo-2 intervals."
+    "ladder reviews after 10 min, 1 day, 1 week and 1 month. "
+    "fsrs fits each interval to the item's memory with FSRS-6. "
+    "sm2 grows intervals with SuperMemo-2."
 )
-_WHEN_HINT = "use 'now', '<duration> ago' (e.g. '2h ago') or an ISO time like 2026-09-23T14:00"
+_WHEN_HINT = "use 'now', '<duration> ago' such as '2h ago', or an ISO time like 2026-09-23T14:00"
 
 
 def _parse_when(text: str, reviewer: Reviewer) -> datetime:
-    """Parse ``now``, ``<duration> ago`` (e.g. ``2h ago``) or an ISO local date/time."""
+    """Parse ``now``, ``<duration> ago`` (such as ``2h ago``) or an ISO local date and time."""
     value = text.strip().lower()
     if value == "now":
         return reviewer.now()
@@ -41,7 +42,7 @@ def _parse_when(text: str, reviewer: Reviewer) -> datetime:
 @click.command()
 @click.argument("title")
 @click.option("-n", "--notes", default="", help="Notes or the answer, revealed during review.")
-@click.option("-s", "--subject", help="Group items, e.g. by course.")
+@click.option("-s", "--subject", help="Group items, for example by course.")
 @click.option(
     "--strategy",
     type=_STRATEGIES,
@@ -72,7 +73,7 @@ def add(
         )
         now = reviewer.now()
         first = "is due now" if item.is_due(now) else due_label(item, now).removeprefix("due ")
-        message = f" {item.title} - first review {first}."
+        message = f" {item.title}. First review {first}."
         app.console.print(Text.assemble("Added ", (f"#{item.id}", "cyan"), message))
 
 
@@ -118,11 +119,11 @@ def edit(
     subject: str | None,
     clear_subject: bool,
 ) -> None:
-    """Change the text of ITEM_ID (its schedule is kept)."""
+    """Change the text of ITEM_ID. Its schedule is kept."""
     if subject is not None and clear_subject:
         raise click.UsageError("--subject and --clear-subject are mutually exclusive.")
     if title is None and notes is None and subject is None and not clear_subject:
-        raise click.UsageError("Nothing to change; pass --title, --notes or --subject.")
+        raise click.UsageError("Nothing to change. Pass --title, --notes or --subject.")
     with app.reviewer() as reviewer:
         if subject is not None or clear_subject:
             item = reviewer.edit(item_id, title=title, notes=notes, subject=subject)
@@ -143,7 +144,7 @@ def restart(app: AppContext, item_id: int, strategy: str | None) -> None:
             Text.assemble(
                 "Restarted ",
                 (f"#{item.id}", "cyan"),
-                f" ({schedule_label(item)}) - {due_label(item, reviewer.now())}.",
+                f". {schedule_label(item)}, {due_label(item, reviewer.now())}.",
             )
         )
 

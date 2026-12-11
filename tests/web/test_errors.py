@@ -40,7 +40,7 @@ def test_invalid_values_are_named(client: TestClient) -> None:
     response = client.get("/agenda", params={"days": 0})
     assert response.status_code == 422
     assert is_page(response)
-    assert "The request could not be used (days: " in response.text
+    assert "The request could not be used. days: " in response.text
 
 
 def test_a_database_that_breaks_while_serving(client: TestClient, db: Path) -> None:

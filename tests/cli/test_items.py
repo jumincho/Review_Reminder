@@ -9,7 +9,7 @@ from tests.support import CliHarness, FakeClock
 
 def test_add_and_list(run: CliHarness) -> None:
     output = run("add", "Krebs cycle", "--notes", "eight steps", "--subject", "Biology").output
-    assert "Added #1 Krebs cycle - first review in 10 min." in output
+    assert "Added #1 Krebs cycle. First review in 10 min." in output
     listing = run("list").output
     assert "Krebs cycle" in listing
     assert "Biology" in listing
@@ -17,7 +17,7 @@ def test_add_and_list(run: CliHarness) -> None:
 
 
 def test_add_with_a_past_study_time(run: CliHarness) -> None:
-    assert "first review is due now" in run("add", "x", "--studied", "2h ago").output
+    assert "First review is due now" in run("add", "x", "--studied", "2h ago").output
     run("add", "y", "--studied", "2026-03-01T20:00")
     run("add", "z", "--studied", "now", "--strategy", "sm2")
     assert "Items (3)" in run("list").output
@@ -58,7 +58,7 @@ def test_show_edit_restart_delete(run: CliHarness, clock: FakeClock) -> None:
     clock.advance(timedelta(days=1))
     run("grade", "1", "hard")
     shown = run("show", "1").output
-    assert "SM-2 · rep 1 · EF 2.36" in shown
+    assert "SM-2, review 1, ease 2.36" in shown
     assert "on time" in shown
     assert "◆ Fresh: nothing to review yet." in shown
 
@@ -70,7 +70,7 @@ def test_show_edit_restart_delete(run: CliHarness, clock: FakeClock) -> None:
     assert run("edit", "1", "-s", "A", "--clear-subject", ok=False).exit_code == 2
 
     restarted = run("restart", "1", "--strategy", "ladder").output
-    assert "Restarted #1 (ladder · step 1 of 4)" in restarted
+    assert "Restarted #1. Ladder, step 1 of 4" in restarted
 
     assert run("delete", "1", stdin="n\n", ok=False).exit_code == 1  # aborted
     assert "Deleted #1." in run("delete", "1", "--yes").output

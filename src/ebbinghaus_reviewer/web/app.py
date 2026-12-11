@@ -1,6 +1,6 @@
 """The application factory: wires settings, templates, routes and error pages together.
 
-The app is meant to run on your own machine: it binds to localhost and has
+The app is meant to run on your own machine. It binds to localhost and has
 no accounts.
 """
 
@@ -26,9 +26,11 @@ from ebbinghaus_reviewer.presentation import (
     GRADE_HINTS,
     MOOD_DESCRIPTIONS,
     STRATEGY_LABELS,
+    STRATEGY_NAMES,
     day_label,
     due_label,
     interval_label,
+    next_review_label,
     percent_label,
     retention_label,
     schedule_label,
@@ -58,6 +60,8 @@ def _templates(tz: tzinfo | None) -> Jinja2Templates:
         grade_hints=GRADE_HINTS,
         strategies=list(Strategy),
         strategy_labels=STRATEGY_LABELS,
+        strategy_names=STRATEGY_NAMES,
+        next_review_label=next_review_label,
         mood_of=mood_of,
         mood_descriptions=MOOD_DESCRIPTIONS,
         day_label=day_label,
@@ -93,7 +97,7 @@ def create_app(
     path = Path(db_path) if db_path is not None else default_db_path()
     Repository(path).close()
 
-    # An HTML app: no generated API documentation or schema.
+    # An HTML app, so no generated API documentation or schema.
     app = FastAPI(
         title="Ebbinghaus Reviewer",
         version=__version__,
