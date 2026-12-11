@@ -16,7 +16,7 @@ def test_right_after_a_review(reviewer: Reviewer, clock: FakeClock) -> None:
     item = reviewer.add("x")
     chart = curve_chart(item, clock.moment)
     assert chart is not None
-    # "now" sits at full recall on the left edge; the due line is 1 of 2.5 intervals in.
+    # "now" sits at full recall on the left edge, and the due line 1 of 2.5 intervals in.
     assert (chart.now_x, chart.now_y) == (chart.left, chart.top)
     assert chart.due_x == pytest.approx(chart.left + (chart.right - chart.left) / 2.5)
     assert chart.target == TARGET_RETENTION

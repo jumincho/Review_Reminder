@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -10,7 +10,7 @@ from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.models import Item
 from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Memory, Schedule, Strategy
 
-T0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
 DAY = timedelta(days=1)
 
 

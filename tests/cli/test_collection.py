@@ -42,9 +42,9 @@ def test_export_and_import(run: CliHarness, tmp_path: Path, clock: FakeClock) ->
 
 
 def test_demo(run: CliHarness) -> None:
-    assert "Added 8 sample items." in run("demo").output
+    assert "Added 9 sample items." in run("demo").output
     assert "not empty" in run("demo", ok=False).output
-    assert "Added 8 sample items." in run("demo", "--force").output
+    assert "Added 9 sample items." in run("demo", "--force").output
 
 
 def test_serve_explains_missing_extra(run: CliHarness, monkeypatch: pytest.MonkeyPatch) -> None:

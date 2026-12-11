@@ -1,4 +1,4 @@
-"""Helpers shared by the test modules; the fixtures built on them live in conftest.py."""
+"""Helpers shared by the test modules. The fixtures built on them live in conftest.py."""
 
 from __future__ import annotations
 

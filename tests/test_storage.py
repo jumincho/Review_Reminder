@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -12,7 +12,7 @@ from ebbinghaus_reviewer.errors import ItemNotFoundError
 from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Memory, Schedule, Strategy
 from ebbinghaus_reviewer.storage import SCHEMA_VERSION, DatabaseError, Repository
 
-T0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
 DAY = timedelta(days=1)
 
 
@@ -59,7 +59,7 @@ def test_items_round_trip_with_timezones_normalised_to_utc(repository: Repositor
     loaded = repository.get_item(stored.id)
     assert loaded == stored
     assert loaded is not None
-    assert loaded.schedule.due_at == datetime(2026, 1, 20, 9, 30, tzinfo=timezone.utc)
+    assert loaded.schedule.due_at == datetime(2026, 1, 20, 9, 30, tzinfo=UTC)
     assert loaded.schedule.due_at.utcoffset() == timedelta()
     assert (loaded.review_count, loaded.lapse_count) == (0, 0)
 
@@ -71,7 +71,7 @@ def test_naive_timestamps_are_rejected(repository: Repository) -> None:
             notes="",
             subject=None,
             schedule=schedule(DAY),
-            studied_at=datetime(2026, 1, 1),  # noqa: DTZ001 - the point of the test
+            studied_at=datetime(2026, 1, 1),  # noqa: DTZ001 (the point of the test)
             created_at=T0,
         )
 

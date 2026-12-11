@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
 from ebbinghaus_reviewer import transfer
@@ -43,7 +43,7 @@ Clock = Callable[[], datetime]
 
 def system_clock() -> datetime:
     """The real clock, in UTC."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class _Unset:
@@ -98,7 +98,7 @@ class Reviewer:
         moment = self._clock()
         if moment.tzinfo is None:
             raise ValueError("the clock must return timezone-aware datetimes")
-        return moment.astimezone(timezone.utc).replace(microsecond=0)
+        return moment.astimezone(UTC).replace(microsecond=0)
 
     def local(self, moment: datetime) -> datetime:
         """Convert ``moment`` to the reviewer's local time zone."""
@@ -230,7 +230,7 @@ class Reviewer:
         elif studied_at.tzinfo is None:
             raise ValueError("studied_at must be timezone-aware")
         else:
-            studied = studied_at.astimezone(timezone.utc).replace(microsecond=0)
+            studied = studied_at.astimezone(UTC).replace(microsecond=0)
         if studied > now:
             raise InvalidInputError("studied_at cannot be in the future")
         if studied < EARLIEST_TIME:
@@ -298,7 +298,7 @@ class Reviewer:
             return self.repository.update_item(changed, updated_at=self.now())
 
     def delete(self, item_id: int) -> Item:
-        """Delete an item and its history; return what was deleted."""
+        """Delete an item and its history, and return what was deleted."""
         with self.repository.transaction():
             item = self.get(item_id)
             self.repository.delete_item(item_id)
@@ -312,7 +312,7 @@ class Reviewer:
         return transfer.dump(entries, exported_at=self.now())
 
     def import_data(self, document: Any) -> int:
-        """Add every item of an export document; return how many were added.
+        """Add every item of an export document and return how many were added.
 
         The whole document is validated first, so nothing is imported if any
         part of it is invalid.

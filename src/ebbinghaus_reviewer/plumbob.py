@@ -3,9 +3,9 @@
 Like the plumbob above a Sim's head, it changes colour with the state of the
 item underneath:
 
-* **fresh** (green, happy): not due yet, or mastered;
+* **fresh** (green, happy): not due yet, or mastered.
 * **due** (yellow, neutral): the review is due and the estimated recall is
-  still at least :data:`FADING_BELOW`;
+  still at least :data:`FADING_BELOW`.
 * **fading** (red, worried): overdue for so long that the estimated recall has
   dropped below :data:`FADING_BELOW`.
 
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 from ebbinghaus_reviewer.models import Item
 
@@ -29,7 +29,7 @@ FADING_BELOW = 0.8
 """Estimated recall below which a due item's plumbob turns red."""
 
 
-class Mood(str, Enum):
+class Mood(StrEnum):
     """The state a plumbob shows, from best to worst.
 
     How each state is drawn and described is up to the front ends (see

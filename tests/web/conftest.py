@@ -1,6 +1,6 @@
 """Fixtures for the web tests.
 
-Only the tests that use ``client`` need FastAPI; without the ``web`` extra
+Only the tests that use ``client`` need FastAPI. Without the ``web`` extra
 they are skipped and the rest still run.
 """
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -14,7 +14,7 @@ from ebbinghaus_reviewer.retention import (
 from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Schedule, Strategy
 
 WEEK = timedelta(weeks=1)
-T0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
 LADDER = Schedule(Strategy.LADDER, 2, DEFAULT_EASE, WEEK, T0 + WEEK)
 FSRS = Schedule(Strategy.FSRS, 2, DEFAULT_EASE, WEEK, T0 + WEEK, Memory(7.0, 5.0))
 
