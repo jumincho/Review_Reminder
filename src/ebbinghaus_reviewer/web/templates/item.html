@@ -5,10 +5,10 @@
 {% from "_forms.html" import subject_options %}
 {% set mood = mood_of(item, now) %}
 <section class="intro with-plumbob">
-  {{ plumbob(mood, 88, big=true) }}
+  <div class="plumbob-stage">{{ plumbob(mood, 5, big=true) }}</div>
   <div>
     <p class="meta">
-      #{{ item.id }}
+      <span>#{{ item.id }}</span>
       {% if item.subject %}<a class="tag" href="/items?subject={{ item.subject | urlencode }}">{{ item.subject }}</a>{% endif %}
     </p>
     <h1>{{ item.title }}</h1>
@@ -39,13 +39,13 @@
       <text class="tick" x="{{ chart.due_x }}" y="{{ chart.height - 4 }}" text-anchor="middle">due</text>
       <polyline class="line" points="{{ chart.points }}"/>
       {% if chart.now_x is not none %}
-      <circle class="now" cx="{{ chart.now_x }}" cy="{{ chart.now_y }}" r="5"/>
-      <text class="now-label" x="{{ chart.now_x }}" y="{{ chart.now_y - 10 }}" text-anchor="middle">now</text>
+      <circle class="now" cx="{{ chart.now_x }}" cy="{{ chart.now_y }}" r="4"/>
+      <g class="now-plumbob" transform="translate({{ chart.now_x - 11 }} {{ chart.now_y - 46 }}) scale(2)">{{ plumbob_paths(mood) }}</g>
       {% endif %}
     </svg>
     <figcaption>
-      Estimated recall since the last review. It is scheduled to reach
-      {{ percent_label(chart.target) }} exactly when the item is due.
+      Estimated recall since the last review. It is expected to be about
+      {{ percent_label(chart.target) }} when the item is due.
     </figcaption>
   </figure>
   {% endif %}

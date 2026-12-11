@@ -12,7 +12,11 @@ item underneath:
 With the forgetting-curve model of :mod:`ebbinghaus_reviewer.retention`, recall
 is 90% when an item becomes due and falls to 80% after about 2.1 intervals, so
 an item turns red roughly one interval after it became due: about 11 minutes
-late on the first rung of the ladder, a month late on the last.
+late on the first rung of the ladder, a month late on the last. FSRS items
+follow a flatter power-law curve and fall to 80% only after about 3.3
+stabilities, so they stay yellow longer.
+
+:mod:`ebbinghaus_reviewer.sprites` draws the three states as pixel art.
 """
 
 from __future__ import annotations

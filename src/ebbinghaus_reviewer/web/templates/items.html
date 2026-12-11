@@ -30,7 +30,7 @@
     <tbody>
       {% for item in items %}
       <tr>
-        <td class="plumbob-cell">{{ plumbob(mood_of(item, now), 22) }}</td>
+        <td class="plumbob-cell">{{ plumbob(mood_of(item, now)) }}</td>
         <td><a href="/items/{{ item.id }}">{{ item.title }}</a></td>
         <td>{{ item.subject or "" }}</td>
         <td>{{ schedule_label(item) }}</td>

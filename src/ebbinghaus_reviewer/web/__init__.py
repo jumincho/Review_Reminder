@@ -3,7 +3,8 @@
 * :mod:`.app` builds the FastAPI application (:func:`create_app`).
 * :mod:`.routes` holds the pages.
 * :mod:`.chart` computes the forgetting-curve chart.
-* :mod:`.sprites` draws the pixel plumbob.
+
+The pixel plumbob comes from :mod:`ebbinghaus_reviewer.sprites`.
 
 Importing this package does not import FastAPI. :func:`create_app` is loaded
 on first use, so the core library stays light on dependencies.
