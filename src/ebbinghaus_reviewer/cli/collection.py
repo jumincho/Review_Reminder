@@ -46,7 +46,7 @@ def export(app: AppContext, output: IO[str]) -> None:
 @click.argument("source", type=click.File("r", encoding="utf-8"))
 @pass_app
 def import_items(app: AppContext, source: IO[str]) -> None:
-    """Add every item from a JSON export (SOURCE may be '-' for stdin)."""
+    """Add every item from a JSON export. SOURCE may be '-' for standard input."""
     try:
         document = json.load(source)
     except json.JSONDecodeError as exc:
@@ -84,7 +84,7 @@ def _is_loopback(host: str) -> bool:
 @click.option("--port", type=click.IntRange(1, 65535), default=8000, show_default=True)
 @pass_app
 def serve(app: AppContext, host: str, port: int) -> None:
-    """Run the web app (needs the 'web' extra)."""
+    """Run the web app. Needs the 'web' extra."""
     try:
         import uvicorn
 
@@ -100,7 +100,7 @@ def serve(app: AppContext, host: str, port: int) -> None:
     app.console.print(Text.assemble(f"Serving {path} at ", (url, "bold"), " (Ctrl+C to stop)"))
     if not _is_loopback(host):
         app.console.print(
-            "[yellow]Warning:[/yellow] the web app has no accounts; anyone who can reach "
+            "[yellow]Warning:[/yellow] the web app has no accounts. Anyone who can reach "
             "this address can read and change your collection."
         )
     uvicorn.run(web_app, host=host, port=port)

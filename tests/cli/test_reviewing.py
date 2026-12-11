@@ -17,7 +17,7 @@ def test_due_and_grade(run: CliHarness, clock: FakeClock) -> None:
     assert "◆ 89%" in due
     assert "◆ plumbob: green = fresh, yellow = due, red = fading" in due
     output = run("grade", "1", "good").output
-    assert "#1 good - next review in 1 day (Tue 03 Mar 09:11)." in output
+    assert "#1 good: next review in 1 day (Tue 03 Mar 09:11)." in output
     assert "All caught up." in run("due").output
 
 
@@ -49,10 +49,10 @@ def test_interactive_review(run: CliHarness, clock: FakeClock) -> None:
     clock.advance(timedelta(minutes=10))
     # first: reveal notes, grade good; second: skip; third: quit.
     output = run("review", stdin="\ng\ns\nq\n").output
-    assert "3 to review. Grades: [a]gain  [h]ard  [g]ood  [e]asy" in output
+    assert "3 to review. Grade each with a, h, g or e." in output
     assert "◆ #1" in output
     assert "the answer" in output
-    assert "good - next review in 1 day" in output
+    assert "good: next review in 1 day" in output
     assert "Reviewed 1 item." in output
     assert "Due now (2)" in run("due").output
 
@@ -62,10 +62,10 @@ def test_review_until_the_queue_is_empty(run: CliHarness, clock: FakeClock) -> N
     run("add", "second")
     clock.advance(timedelta(minutes=10))
     output = run("review", stdin="e\na\n").output
-    assert "◆ #1 · Biology" in output
-    assert "1/2 · ladder · step 1 of 4 · due now" in output
-    assert "easy - next review in 1 week" in output
-    assert "again - next review in 10 min" in output
+    assert "◆ #1  Biology" in output
+    assert "1/2   Ladder, step 1 of 4   due now" in output
+    assert "easy: next review in 1 week" in output
+    assert "again: next review in 10 min" in output
     assert "Reviewed 2 items." in output
 
 

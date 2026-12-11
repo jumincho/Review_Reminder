@@ -22,7 +22,7 @@ from types import TracebackType
 
 from ebbinghaus_reviewer.errors import DatabaseError, ItemNotFoundError
 from ebbinghaus_reviewer.models import Item, Review
-from ebbinghaus_reviewer.scheduling import Grade, Schedule, Strategy
+from ebbinghaus_reviewer.scheduling import Grade, Memory, Schedule, Strategy
 
 __all__ = ["MEMORY", "SCHEMA_VERSION", "DatabaseError", "Repository"]
 
@@ -60,6 +60,40 @@ _MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX reviews_item ON reviews (item_id, reviewed_at);
     CREATE INDEX reviews_reviewed_at ON reviews (reviewed_at);
     """,
+    # Version 2 adds FSRS. SQLite cannot change a CHECK constraint in place, so
+    # the items table is rebuilt (the documented 12-step ALTER TABLE recipe).
+    # Foreign keys are off while migrating, so dropping the old table keeps
+    # every review.
+    """
+    CREATE TABLE items_v2 (
+        id               INTEGER PRIMARY KEY,
+        title            TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+        notes            TEXT    NOT NULL DEFAULT '',
+        subject          TEXT,
+        strategy         TEXT    NOT NULL CHECK (strategy IN ('ladder', 'fsrs', 'sm2')),
+        step             INTEGER NOT NULL CHECK (step >= 0),
+        ease             REAL    NOT NULL,
+        interval_seconds INTEGER NOT NULL CHECK (interval_seconds > 0),
+        due_at           TEXT,
+        stability        REAL    CHECK (stability > 0),
+        difficulty       REAL    CHECK (difficulty BETWEEN 1 AND 10),
+        studied_at       TEXT    NOT NULL,
+        last_reviewed_at TEXT,
+        created_at       TEXT    NOT NULL,
+        updated_at       TEXT    NOT NULL,
+        CHECK ((stability IS NULL) = (difficulty IS NULL)),
+        CHECK ((strategy = 'fsrs') = (stability IS NOT NULL))
+    );
+    INSERT INTO items_v2 (id, title, notes, subject, strategy, step, ease, interval_seconds,
+                          due_at, studied_at, last_reviewed_at, created_at, updated_at)
+         SELECT id, title, notes, subject, strategy, step, ease, interval_seconds,
+                due_at, studied_at, last_reviewed_at, created_at, updated_at
+           FROM items;
+    DROP TABLE items;
+    ALTER TABLE items_v2 RENAME TO items;
+    CREATE INDEX items_due_at ON items (due_at);
+    CREATE INDEX items_subject ON items (subject);
+    """,
 )
 
 SCHEMA_VERSION = len(_MIGRATIONS)
@@ -96,6 +130,18 @@ def _seconds(interval: timedelta) -> int:
     return round(interval.total_seconds())
 
 
+def _row_to_memory(row: sqlite3.Row) -> Memory | None:
+    if row["stability"] is None:
+        return None
+    return Memory(stability=row["stability"], difficulty=row["difficulty"])
+
+
+def _memory_columns(schedule: Schedule) -> tuple[float | None, float | None]:
+    if schedule.memory is None:
+        return None, None
+    return schedule.memory.stability, schedule.memory.difficulty
+
+
 def _row_to_item(row: sqlite3.Row) -> Item:
     return Item(
         id=row["id"],
@@ -108,6 +154,7 @@ def _row_to_item(row: sqlite3.Row) -> Item:
             ease=row["ease"],
             interval=timedelta(seconds=row["interval_seconds"]),
             due_at=_optional_datetime(row["due_at"]),
+            memory=_row_to_memory(row),
         ),
         studied_at=_from_text(row["studied_at"]),
         last_reviewed_at=_optional_datetime(row["last_reviewed_at"]),
@@ -147,16 +194,16 @@ class Repository:
             if self.path != MEMORY:
                 Path(self.path).parent.mkdir(parents=True, exist_ok=True)
             # Autocommit mode: transactions are opened explicitly by transaction().
-            # Connections may be handed between threads (e.g. by the web server),
+            # Connections may be handed between threads (the web server does),
             # but each repository is only ever used by one request at a time.
             self._conn = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         except (OSError, sqlite3.Error) as exc:
             raise DatabaseError(f"cannot open {self.path}: {exc}") from exc
         try:
             self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA foreign_keys = ON")
             self._conn.execute("PRAGMA busy_timeout = 5000")
             self._migrate()
+            self._conn.execute("PRAGMA foreign_keys = ON")
         except sqlite3.DatabaseError as exc:
             self._conn.close()
             raise DatabaseError(
@@ -171,7 +218,7 @@ class Repository:
         if version > SCHEMA_VERSION:
             raise DatabaseError(
                 f"{self.path} uses schema version {version}, but this release only "
-                f"understands up to {SCHEMA_VERSION}; please upgrade ebbinghaus-reviewer"
+                f"understands up to {SCHEMA_VERSION}. Upgrade ebbinghaus-reviewer to open it."
             )
         if version == 0 and not self._is_empty():
             # Some other program's database: adding our tables would change a
@@ -180,10 +227,14 @@ class Repository:
                 f"{self.path} is not an Ebbinghaus Reviewer database "
                 "(it already contains other tables)"
             )
+        # Foreign keys are still off here (they are switched on once the schema
+        # is current), so rebuilding a table never cascades into the reviews.
         for target, script in enumerate(_MIGRATIONS[version:], start=version + 1):
             # executescript() runs outside the implicit transaction machinery, so
             # the migration and its version bump are committed atomically here.
             self._conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {target}; COMMIT;")
+            if self._conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise DatabaseError(f"{self.path} has reviews of items that do not exist")
 
     def _is_empty(self) -> bool:
         """Whether the database has no tables, indexes or views at all."""
@@ -243,8 +294,9 @@ class Repository:
         cursor = self._conn.execute(
             """
             INSERT INTO items (title, notes, subject, strategy, step, ease, interval_seconds,
-                               due_at, studied_at, last_reviewed_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               due_at, stability, difficulty, studied_at, last_reviewed_at,
+                               created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 title,
@@ -255,6 +307,7 @@ class Repository:
                 schedule.ease,
                 _seconds(schedule.interval),
                 _optional_text(schedule.due_at),
+                *_memory_columns(schedule),
                 _to_text(studied_at),
                 _optional_text(last_reviewed_at),
                 _to_text(created_at),
@@ -269,8 +322,8 @@ class Repository:
             """
             UPDATE items
                SET title = ?, notes = ?, subject = ?, strategy = ?, step = ?, ease = ?,
-                   interval_seconds = ?, due_at = ?, studied_at = ?, last_reviewed_at = ?,
-                   updated_at = ?
+                   interval_seconds = ?, due_at = ?, stability = ?, difficulty = ?,
+                   studied_at = ?, last_reviewed_at = ?, updated_at = ?
              WHERE id = ?
             """,
             (
@@ -282,6 +335,7 @@ class Repository:
                 item.schedule.ease,
                 _seconds(item.schedule.interval),
                 _optional_text(item.schedule.due_at),
+                *_memory_columns(item.schedule),
                 _to_text(item.studied_at),
                 _optional_text(item.last_reviewed_at),
                 _to_text(updated_at),
@@ -304,7 +358,7 @@ class Repository:
 
     def _require_item(self, item_id: int) -> Item:
         item = self.get_item(item_id)
-        if item is None:  # pragma: no cover - only reachable through a race
+        if item is None:  # pragma: no cover (only reachable through a race)
             raise ItemNotFoundError(item_id)
         return item
 

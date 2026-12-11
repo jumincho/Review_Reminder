@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from ebbinghaus_reviewer.errors import ItemNotFoundError
-from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Schedule, Strategy
+from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Memory, Schedule, Strategy
 from ebbinghaus_reviewer.storage import SCHEMA_VERSION, DatabaseError, Repository
 
 T0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
@@ -163,7 +164,7 @@ def test_newer_schema_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "future.sqlite3"
     with closing(sqlite3.connect(path)) as conn:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
-    with pytest.raises(DatabaseError, match="upgrade"):
+    with pytest.raises(DatabaseError, match="Upgrade"):
         Repository(path)
 
 
@@ -204,3 +205,88 @@ def test_home_directory_is_expanded(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     with Repository("~/nested/collection.sqlite3") as repo:
         assert repo.path == str(tmp_path / "nested" / "collection.sqlite3")
     assert (tmp_path / "nested" / "collection.sqlite3").exists()
+
+
+# The schema of release 1.0, as it was shipped.
+V1_SCHEMA = """
+CREATE TABLE items (
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    notes TEXT NOT NULL DEFAULT '', subject TEXT,
+    strategy TEXT NOT NULL CHECK (strategy IN ('ladder', 'sm2')),
+    step INTEGER NOT NULL CHECK (step >= 0), ease REAL NOT NULL,
+    interval_seconds INTEGER NOT NULL CHECK (interval_seconds > 0), due_at TEXT,
+    studied_at TEXT NOT NULL, last_reviewed_at TEXT, created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX items_due_at ON items (due_at);
+CREATE INDEX items_subject ON items (subject);
+CREATE TABLE reviews (
+    id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES items (id) ON DELETE CASCADE,
+    reviewed_at TEXT NOT NULL,
+    grade TEXT NOT NULL CHECK (grade IN ('again', 'hard', 'good', 'easy')),
+    scheduled_for TEXT, interval_seconds INTEGER NOT NULL CHECK (interval_seconds > 0)
+);
+CREATE INDEX reviews_item ON reviews (item_id, reviewed_at);
+CREATE INDEX reviews_reviewed_at ON reviews (reviewed_at);
+PRAGMA user_version = 1;
+"""
+
+
+def test_version_1_databases_are_upgraded_with_their_history(tmp_path: Path) -> None:
+    path = tmp_path / "v1.sqlite3"
+    stamp = T0.isoformat()
+    with closing(sqlite3.connect(path)) as conn:
+        conn.executescript(V1_SCHEMA)
+        conn.execute(
+            "INSERT INTO items (title, strategy, step, ease, interval_seconds, due_at,"
+            " studied_at, created_at, updated_at)"
+            " VALUES ('old', 'sm2', 2, 2.6, 518400, ?, ?, ?, ?)",
+            (stamp, stamp, stamp, stamp),
+        )
+        conn.executemany(
+            "INSERT INTO reviews (item_id, reviewed_at, grade, interval_seconds)"
+            " VALUES (1, ?, ?, 86400)",
+            [(stamp, "good"), (stamp, "again")],
+        )
+        conn.commit()
+    with Repository(path) as repo:
+        assert repo.schema_version == SCHEMA_VERSION == 2
+        [item] = repo.list_items()
+        assert (item.title, item.schedule.strategy) == ("old", Strategy.SM2)
+        assert item.schedule.ease == 2.6
+        assert item.schedule.memory is None
+        assert (item.review_count, item.lapse_count) == (2, 1)
+        # Foreign keys are back on after the rebuild, so deletes still cascade.
+        repo.delete_item(item.id)
+        assert repo.reviews_for(item.id) == []
+
+
+def test_fsrs_memory_round_trips(repository: Repository) -> None:
+    memory = Memory(stability=12.34, difficulty=6.5)
+    fsrs = Schedule(Strategy.FSRS, 3, DEFAULT_EASE, 12 * DAY, T0 + 12 * DAY, memory)
+    item = repository.insert_item(
+        title="x", notes="", subject=None, schedule=fsrs, studied_at=T0, created_at=T0
+    )
+    assert item.schedule == fsrs
+    moved = replace(fsrs, memory=Memory(20.0, 6.0))
+    assert repository.update_item(replace(item, schedule=moved), updated_at=T0).schedule == moved
+
+
+@pytest.mark.parametrize(
+    ("strategy", "stability", "difficulty"),
+    [("fsrs", None, None), ("ladder", 3.0, 5.0), ("fsrs", 3.0, None), ("fsrs", 3.0, 11.0)],
+)
+def test_fsrs_columns_are_checked(
+    tmp_path: Path, strategy: str, stability: float | None, difficulty: float | None
+) -> None:
+    path = tmp_path / "collection.sqlite3"
+    Repository(path).close()
+    stamp = T0.isoformat()
+    with closing(sqlite3.connect(path)) as conn, pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO items (title, strategy, step, ease, interval_seconds, stability,"
+            " difficulty, studied_at, created_at, updated_at)"
+            " VALUES ('x', ?, 0, 2.5, 60, ?, ?, ?, ?, ?)",
+            (strategy, stability, difficulty, stamp, stamp, stamp),
+        )

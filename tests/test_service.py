@@ -106,6 +106,34 @@ class TestReviewing:
         item = reviewer.add("x")
         assert item.studied_at == START
 
+    def test_an_fsrs_item_is_stored_with_its_memory(
+        self, reviewer: Reviewer, clock: FakeClock
+    ) -> None:
+        item = reviewer.add("Mitochondria", strategy=Strategy.FSRS)
+        assert item.due_at == START + 2 * DAY
+        assert item.schedule.memory is not None
+        clock.set(item.due_at)
+        item = reviewer.grade(item.id, Grade.GOOD)
+        assert item.schedule.memory is not None
+        assert item.schedule.memory.stability > 10
+        assert reviewer.get(item.id) == item
+
+    def test_preview_shows_every_grade_without_storing_anything(
+        self, reviewer: Reviewer, clock: FakeClock
+    ) -> None:
+        item = reviewer.add("x")
+        clock.advance(10 * MIN)
+        preview = reviewer.preview(item)
+        assert list(preview) == list(Grade)
+        assert [schedule.interval for schedule in preview.values()] == [
+            10 * MIN,
+            10 * MIN,
+            DAY,
+            7 * DAY,
+        ]
+        assert reviewer.history(item.id) == []
+        assert reviewer.get(item.id) == item
+
     def test_unknown_items(self, reviewer: Reviewer) -> None:
         for call in (
             lambda: reviewer.grade(42, Grade.GOOD),

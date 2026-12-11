@@ -92,4 +92,4 @@ def test_serve_on_other_interfaces(
     monkeypatch.setattr(uvicorn, "run", lambda *_, **__: None)
     output = run("serve", "--host", host).output
     assert url in output
-    assert ("anyone who can reach this address" in output) is warned
+    assert ("Anyone who can reach this address" in output) is warned

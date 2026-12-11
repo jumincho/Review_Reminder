@@ -34,7 +34,7 @@ def due(app: AppContext, subject: str | None, limit: int | None) -> None:
 @click.option("--limit", type=click.IntRange(min=1), help="Stop after this many items.")
 @pass_app
 def review(app: AppContext, item_id: int | None, subject: str | None, limit: int | None) -> None:
-    """Review due items one by one (or just ITEM_ID)."""
+    """Review due items one by one, or just ITEM_ID."""
     console = app.console
     with app.reviewer() as reviewer:
         if item_id is not None:
@@ -45,7 +45,11 @@ def review(app: AppContext, item_id: int | None, subject: str | None, limit: int
             upcoming = reviewer.next_scheduled(subject=subject)
             console.print(render.caught_up(upcoming, reviewer.now()))
             return
-        console.print(Text(f"{len(queue)} to review. Grades: {render.GRADE_KEYS}; [s]kip, [q]uit."))
+        console.print(
+            Text(
+                f"{len(queue)} to review. Grade each with a, h, g or e. Press s to skip, q to quit."
+            )
+        )
         reviewed = 0
         for position, item in enumerate(queue, start=1):
             console.print(
@@ -60,6 +64,7 @@ def review(app: AppContext, item_id: int | None, subject: str | None, limit: int
                 if answer.strip().lower() == "q":
                     break
                 console.print(render.notes_panel(item.notes))
+            console.print(render.grade_choices(reviewer.preview(item)))
             choice = click.prompt(
                 "Grade",
                 type=click.Choice(["a", "h", "g", "e", "s", "q"], case_sensitive=False),
@@ -101,7 +106,7 @@ def grade(app: AppContext, item_id: int, grade: str) -> None:
 @click.option("-s", "--subject", help="Only this subject.")
 @pass_app
 def agenda(app: AppContext, days: int, subject: str | None) -> None:
-    """Show upcoming reviews day by day (overdue ones count as today)."""
+    """Show upcoming reviews day by day. Overdue reviews count as today."""
     with app.reviewer() as reviewer:
         schedule = reviewer.agenda(days=days, subject=subject)
         if not schedule:

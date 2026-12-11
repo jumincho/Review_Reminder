@@ -25,8 +25,10 @@ from ebbinghaus_reviewer.models import (
     clean_title,
 )
 from ebbinghaus_reviewer.scheduling import (
+    FSRSScheduler,
     Grade,
     LadderScheduler,
+    Schedule,
     Scheduler,
     SM2Scheduler,
     Strategy,
@@ -67,8 +69,8 @@ class Reviewer:
     Args:
         repository: Where items and reviews are stored.
         clock: Source of the current time (injectable for tests and demos).
-        tz: Time zone that defines "today"; ``None`` uses the system's local zone.
-        schedulers: Overrides for the default ladder / SM-2 schedulers.
+        tz: Time zone that defines "today" (``None`` uses the system's local zone).
+        schedulers: Replacements for the default ladder, FSRS and SM-2 schedulers.
     """
 
     def __init__(
@@ -84,6 +86,7 @@ class Reviewer:
         self._tz = tz
         self._schedulers: dict[Strategy, Scheduler] = {
             Strategy.LADDER: LadderScheduler(),
+            Strategy.FSRS: FSRSScheduler(),
             Strategy.SM2: SM2Scheduler(),
         }
         self._schedulers.update(schedulers or {})
@@ -168,6 +171,16 @@ class Reviewer:
                 groups.setdefault(day, []).append(item)
         return [AgendaDay(day, tuple(items)) for day, items in sorted(groups.items())]
 
+    def preview(self, item: Item) -> dict[Grade, Schedule]:
+        """The schedule each grade would give ``item`` if it were reviewed now.
+
+        Nothing is stored. Front ends show these as "good: 3 days" on the
+        grade buttons.
+        """
+        now = self.now()
+        scheduler = self._schedulers[item.schedule.strategy]
+        return {grade: scheduler.next(item.schedule, grade, now) for grade in Grade}
+
     def stats(self) -> Stats:
         """A snapshot of the collection and recent review activity."""
         now = self.now()
@@ -205,7 +218,7 @@ class Reviewer:
         strategy: Strategy = Strategy.LADDER,
         studied_at: datetime | None = None,
     ) -> Item:
-        """Record something you just studied (or studied at ``studied_at``).
+        """Record something you just studied, or studied at ``studied_at``.
 
         Raises:
             InvalidInputError: On an empty or too long title, or a ``studied_at``
@@ -291,7 +304,7 @@ class Reviewer:
             self.repository.delete_item(item_id)
             return item
 
-    # -- import / export -----------------------------------------------------
+    # -- import and export ---------------------------------------------------
 
     def export_data(self) -> dict[str, Any]:
         """The whole collection as a JSON-compatible document."""

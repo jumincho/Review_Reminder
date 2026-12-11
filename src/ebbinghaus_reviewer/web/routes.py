@@ -56,7 +56,7 @@ _HTTP_MESSAGES = {
 
 @dataclass(frozen=True)
 class Settings:
-    """What the app serves; kept on ``app.state.settings``."""
+    """What the app serves, kept on ``app.state.settings``."""
 
     db_path: Path
     clock: Clock
@@ -87,7 +87,7 @@ def _redirect(url: str) -> RedirectResponse:
 
 
 def _safe_next(target: str | None, default: str) -> str:
-    """Only allow redirects to local paths (no scheme, host or protocol-relative URLs)."""
+    """Only allow redirects to local paths, never to a scheme, a host or a ``//`` address."""
     if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
         return target
     return default
@@ -120,8 +120,8 @@ def same_origin(request: Request) -> None:
     """Refuse form posts that another website made the browser send.
 
     Browsers name the page a form was submitted from in the ``Origin``
-    header; for the app's own forms it matches the ``Host``. Requests without
-    an ``Origin`` (command-line clients, tests) are not affected.
+    header, and for the app's own forms it matches the ``Host``. Requests
+    without an ``Origin`` (command-line clients, tests) are not affected.
     """
     if request.method in _SAFE_METHODS:
         return
@@ -173,8 +173,8 @@ async def http_error(request: Request, exc: StarletteHTTPException) -> HTMLRespo
 
 async def invalid_request(request: Request, exc: RequestValidationError) -> HTMLResponse:
     """Exception handler: a 422 page naming the values that could not be used."""
-    problems = "; ".join(f"{error['loc'][-1]}: {error['msg']}" for error in exc.errors())
-    return _error_page(request, 422, f"The request could not be used ({problems}).")
+    problems = " ".join(f"{error['loc'][-1]}: {error['msg']}." for error in exc.errors())
+    return _error_page(request, 422, f"The request could not be used. {problems}")
 
 
 # -- pages ----------------------------------------------------------------
@@ -218,6 +218,7 @@ def review(
         {
             "now": reviewer.now(),
             "item": due[0] if due else None,
+            "preview": reviewer.preview(due[0]) if due else {},
             "remaining": len(due),
             "subject": subject,
             "next_up": None if due else reviewer.next_scheduled(subject=subject),
@@ -288,7 +289,7 @@ def edit_item(
 def restart_item(
     item_id: int, reviewer: ReviewerDep, strategy: Annotated[str, Form()] = ""
 ) -> RedirectResponse:
-    # An empty choice keeps the current strategy; anything unknown is ignored too.
+    # An empty choice keeps the current strategy, and so does an unknown one.
     chosen = Strategy(strategy) if strategy in {member.value for member in Strategy} else None
     reviewer.restart(item_id, strategy=chosen)
     return _redirect(f"/items/{item_id}")

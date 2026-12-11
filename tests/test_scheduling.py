@@ -50,6 +50,9 @@ class TestGrade:
     def test_only_again_fails(self) -> None:
         assert [grade.passed for grade in Grade] == [False, True, True, True]
 
+    def test_ratings_count_from_one(self) -> None:
+        assert [grade.rating for grade in Grade] == [1, 2, 3, 4]
+
     def test_sm2_quality_mapping(self) -> None:
         assert [grade.sm2_quality for grade in Grade] == [1, 3, 4, 5]
 

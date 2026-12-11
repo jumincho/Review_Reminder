@@ -21,7 +21,7 @@ def test_right_after_a_review(reviewer: Reviewer, clock: FakeClock) -> None:
     assert chart.due_x == pytest.approx(chart.left + (chart.right - chart.left) / 2.5)
     assert chart.target == TARGET_RETENTION
     assert chart.description == (
-        "Estimated recall is 100% now and is scheduled to be 90% when the review is due."
+        "Estimated recall is 100% now and will be about 90% when the review is due."
     )
     points = chart.points.split()
     assert len(points) == 61

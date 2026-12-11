@@ -1,4 +1,4 @@
-"""Human-friendly durations: parse ``"10m"``/``"1w"`` and format intervals for display."""
+"""Human-friendly durations: parse ``"10m"`` or ``"1w"`` and format intervals for display."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from datetime import datetime, timedelta
 
 from ebbinghaus_reviewer.errors import InvalidInputError
 
-__all__ = ["MONTH", "format_interval", "format_relative", "parse_duration"]
+__all__ = ["DAY", "MONTH", "format_interval", "format_relative", "parse_duration"]
+
+DAY = timedelta(days=1)
 
 MONTH = timedelta(days=30)
 """A "month" in review schedules is a fixed 30 days."""
@@ -17,7 +19,7 @@ _UNITS: dict[str, timedelta] = {
     "m": timedelta(minutes=1),
     "min": timedelta(minutes=1),
     "h": timedelta(hours=1),
-    "d": timedelta(days=1),
+    "d": DAY,
     "w": timedelta(weeks=1),
     "mo": MONTH,
 }
@@ -28,14 +30,16 @@ _DURATION = re.compile(r"(\d+)\s*(mo|min|[smhdw])", re.IGNORECASE)
 def parse_duration(text: str) -> timedelta:
     """Parse a compact duration such as ``"10m"``, ``"1d"``, ``"2w"`` or ``"1h30m"``.
 
-    Units: ``s``, ``m``/``min``, ``h``, ``d``, ``w`` and ``mo`` (30 days).
+    Units: ``s``, ``m`` or ``min``, ``h``, ``d``, ``w`` and ``mo`` (30 days).
 
     Raises:
         InvalidInputError: If ``text`` is not a positive duration in that syntax.
     """
     compact = re.sub(r"\s+", "", text)
     if not compact or _DURATION.sub("", compact):
-        raise InvalidInputError(f"invalid duration {text!r}; use e.g. '10m', '1d', '2w', '1mo'")
+        raise InvalidInputError(
+            f"invalid duration {text!r}, use a form like '10m', '1d', '2w' or '1mo'"
+        )
     total = timedelta()
     for amount, unit in _DURATION.findall(compact):
         total += int(amount) * _UNITS[unit.lower()]

@@ -42,16 +42,16 @@ def test_the_ladder_label_lists_its_rungs() -> None:
 
 def test_schedule_labels(reviewer: Reviewer, clock: FakeClock) -> None:
     ladder = reviewer.add("ladder")
-    assert schedule_label(ladder) == "ladder · step 1 of 4"
+    assert schedule_label(ladder) == "Ladder, step 1 of 4"
     assert schedule_label(ladder, compact=True) == "ladder 1/4"
     sm2 = reviewer.add("sm2", strategy=Strategy.SM2)
     clock.advance(DAY)
     sm2 = reviewer.grade(sm2.id, Grade.EASY)
-    assert schedule_label(sm2) == "SM-2 · rep 1 · EF 2.60"
+    assert schedule_label(sm2) == "SM-2, review 1, ease 2.60"
     assert schedule_label(sm2, compact=True) == "SM-2 rep 1"
     reviewer.grade(ladder.id, Grade.EASY)
     mastered = reviewer.grade(ladder.id, Grade.EASY)
-    assert schedule_label(mastered) == "ladder · mastered"
+    assert schedule_label(mastered) == "Ladder, mastered"
     assert schedule_label(mastered, compact=True) == "ladder done"
 
 

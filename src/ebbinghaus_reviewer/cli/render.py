@@ -23,12 +23,13 @@ from ebbinghaus_reviewer.presentation import (
     NO_VALUE,
     day_label,
     due_label,
+    next_review_label,
     percent_label,
     retention_label,
     schedule_label,
     timing_label,
 )
-from ebbinghaus_reviewer.scheduling import Grade
+from ebbinghaus_reviewer.scheduling import Grade, Schedule
 
 __all__ = [
     "GRADE_KEYS",
@@ -37,6 +38,7 @@ __all__ = [
     "agenda_line",
     "caught_up",
     "due_text",
+    "grade_choices",
     "history_table",
     "item_panel",
     "items_table",
@@ -52,6 +54,8 @@ LocalTime = Callable[[datetime], datetime]
 
 GRADE_KEYS = "[a]gain  [h]ard  [g]ood  [e]asy"
 """The keys of the interactive review prompt (printed as text, not markup)."""
+
+_GAP = "   "
 
 _ADD_HINT = "Add what you study with [bold]ebbinghaus add[/bold]."
 
@@ -145,8 +149,8 @@ def review_card(item: Item, now: datetime, *, position: int, total: int) -> Pane
     mood = mood_of(item, now)
     title = Text.assemble(plumbob(mood), f" #{item.id}")
     if item.subject:
-        title.append(f" · {item.subject}")
-    subtitle = Text(f"{position}/{total} · {schedule_label(item)} · {due_label(item, now)}")
+        title.append(f"  {item.subject}")
+    subtitle = Text(_GAP.join((f"{position}/{total}", schedule_label(item), due_label(item, now))))
     return Panel(
         Text(item.title, style="bold"),
         title=title,
@@ -155,18 +159,32 @@ def review_card(item: Item, now: datetime, *, position: int, total: int) -> Pane
     )
 
 
+def grade_choices(preview: Mapping[Grade, Schedule]) -> Text:
+    """The grade keys with the next interval each one would give.
+
+    ``[a]gain 10 min   [h]ard 10 min   [g]ood 1 day   [e]asy 1 week``
+    """
+    text = Text()
+    for grade, schedule in preview.items():
+        if text:
+            text.append(_GAP)
+        text.append(f"[{grade.value[0]}]{grade.value[1:]} ", style="bold")
+        text.append(next_review_label(schedule), style="cyan")
+    return text
+
+
 def notes_panel(notes: str) -> Panel:
     """The answer side of a review."""
     return Panel(Text(notes), title="Notes", border_style="dim")
 
 
 def outcome(item: Item, grade: Grade, local: LocalTime) -> Text:
-    """What a grade did: ``"good - next review in 1 week (Thu 01 Oct 19:15)."``."""
+    """What a grade did: ``"good: next review in 1 week (Thu 01 Oct 19:15)."``."""
     text = Text(grade.value, style="green")
     if item.due_at is None:
-        return text.append(" - mastered, no more reviews needed.")
+        return text.append(": mastered, no more reviews needed.")
     interval = format_interval(item.schedule.interval)
-    return text.append(f" - next review in {interval} ({local(item.due_at):%a %d %b %H:%M}).")
+    return text.append(f": next review in {interval} ({local(item.due_at):%a %d %b %H:%M}).")
 
 
 def caught_up(upcoming: Item | None, now: datetime) -> Text:

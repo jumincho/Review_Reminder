@@ -1,9 +1,12 @@
-"""Versioned JSON export/import of a whole collection, including review history.
+"""Versioned JSON export and import of a whole collection, review history included.
 
 An export is one JSON object::
 
-    {"format": "ebbinghaus-reviewer", "version": 1, "exported_at": "...",
+    {"format": "ebbinghaus-reviewer", "version": 2, "exported_at": "...",
      "items": [{"title": "...", ..., "reviews": [{...}, ...]}, ...]}
+
+Version 2 added the FSRS ``stability`` and ``difficulty`` of each item.
+Version 1 files, which cannot hold FSRS items, still import.
 
 :func:`load` checks a document completely before anything is imported, and
 its errors name the offending field (``items[3].reviews[0]: 'grade' ...``).
@@ -20,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
 from ebbinghaus_reviewer.errors import InvalidInputError
+from ebbinghaus_reviewer.fsrs import MAX_DIFFICULTY, MIN_DIFFICULTY, MIN_STABILITY
 from ebbinghaus_reviewer.models import (
     EARLIEST_TIME,
     Item,
@@ -28,12 +32,31 @@ from ebbinghaus_reviewer.models import (
     clean_subject,
     clean_title,
 )
-from ebbinghaus_reviewer.scheduling import MAXIMUM_INTERVAL, MIN_EASE, Grade, Schedule, Strategy
+from ebbinghaus_reviewer.scheduling import (
+    MAXIMUM_INTERVAL,
+    MIN_EASE,
+    Grade,
+    Memory,
+    Schedule,
+    Strategy,
+)
 
-__all__ = ["FORMAT", "VERSION", "ImportedItem", "ImportedReview", "dump", "load"]
+__all__ = [
+    "FORMAT",
+    "READABLE_VERSIONS",
+    "VERSION",
+    "ImportedItem",
+    "ImportedReview",
+    "dump",
+    "load",
+]
 
 FORMAT = "ebbinghaus-reviewer"
-VERSION = 1
+VERSION = 2
+"""The version :func:`dump` writes."""
+
+READABLE_VERSIONS = (1, 2)
+"""The versions :func:`load` accepts."""
 
 _MAX_INTEGER = 2**63 - 1  # the largest integer SQLite stores
 _MAX_INTERVAL_SECONDS = int(MAXIMUM_INTERVAL.total_seconds())
@@ -69,6 +92,14 @@ def _stamp(moment: datetime | None) -> str | None:
     return None if moment is None else moment.astimezone(timezone.utc).isoformat()
 
 
+def _memory_fields(item: Item) -> dict[str, float | None]:
+    memory = item.schedule.memory
+    return {
+        "stability": None if memory is None else memory.stability,
+        "difficulty": None if memory is None else memory.difficulty,
+    }
+
+
 def dump(
     entries: Sequence[tuple[Item, Sequence[Review]]], *, exported_at: datetime
 ) -> dict[str, Any]:
@@ -87,6 +118,7 @@ def dump(
                 "ease": item.schedule.ease,
                 "interval_seconds": round(item.schedule.interval.total_seconds()),
                 "due_at": _stamp(item.schedule.due_at),
+                **_memory_fields(item),
                 "studied_at": _stamp(item.studied_at),
                 "last_reviewed_at": _stamp(item.last_reviewed_at),
                 "created_at": _stamp(item.created_at),
@@ -135,7 +167,7 @@ class _Reader:
             raise self.fail(f"'{key}' must be between {minimum} and {maximum}")
         return value
 
-    def number(self, key: str, *, minimum: float) -> float:
+    def number(self, key: str, *, minimum: float, maximum: float = math.inf) -> float:
         value = self.data.get(key)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise self.fail(f"'{key}' must be a number")
@@ -143,9 +175,22 @@ class _Reader:
             number = float(value)
         except OverflowError:  # an integer too large for a float
             number = math.inf
-        if not minimum <= number < math.inf:  # also rejects NaN
-            raise self.fail(f"'{key}' must be a finite number >= {minimum}")
+        if not minimum <= number < math.inf or number > maximum:  # also rejects NaN
+            if maximum < math.inf:
+                raise self.fail(f"'{key}' must be a number between {minimum} and {maximum}")
+            raise self.fail(f"'{key}' must be a finite number of at least {minimum}")
         return number
+
+    def memory(self, strategy: Strategy) -> Memory | None:
+        if strategy is not Strategy.FSRS:
+            for key in ("stability", "difficulty"):
+                if self.data.get(key) is not None:
+                    raise self.fail(f"'{key}' only applies to FSRS items")
+            return None
+        return Memory(
+            stability=self.number("stability", minimum=MIN_STABILITY),
+            difficulty=self.number("difficulty", minimum=MIN_DIFFICULTY, maximum=MAX_DIFFICULTY),
+        )
 
     def interval(self, key: str) -> timedelta:
         return timedelta(seconds=self.integer(key, minimum=1, maximum=_MAX_INTERVAL_SECONDS))
@@ -199,16 +244,19 @@ def _load_item(raw: object, where: str) -> ImportedItem:
     raw_reviews = raw.get("reviews", [])
     if not isinstance(raw_reviews, list):
         raise read.fail("'reviews' must be a list")
+    title = read.title()
+    strategy = read.choice("strategy", Strategy)
     return ImportedItem(
-        title=read.title(),
+        title=title,
         notes=clean_notes(read.optional_text("notes") or ""),
         subject=clean_subject(read.optional_text("subject")),
         schedule=Schedule(
-            strategy=read.choice("strategy", Strategy),
+            strategy=strategy,
             step=read.integer("step", minimum=0),
             ease=read.number("ease", minimum=MIN_EASE),
             interval=read.interval("interval_seconds"),
             due_at=read.optional_moment("due_at"),
+            memory=read.memory(strategy),
         ),
         studied_at=read.moment("studied_at"),
         last_reviewed_at=read.optional_moment("last_reviewed_at"),
@@ -230,7 +278,7 @@ def load(document: Any) -> list[ImportedItem]:
         raise InvalidInputError("export must be a JSON object")
     if document.get("format") != FORMAT:
         raise InvalidInputError(f"not an {FORMAT} export (missing or wrong 'format')")
-    if document.get("version") != VERSION:
+    if document.get("version") not in READABLE_VERSIONS:
         raise InvalidInputError(f"unsupported export version {document.get('version')!r}")
     raw_items = document.get("items")
     if not isinstance(raw_items, list):

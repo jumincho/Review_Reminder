@@ -49,7 +49,7 @@ class AppContext:
 
     @property
     def collection_path(self) -> Path:
-        """The database to open: ``--db``, else ``$EBBINGHAUS_DB``, else the per-user default."""
+        """The database to open: ``--db``, then ``$EBBINGHAUS_DB``, then the per-user default."""
         return self.db_path or default_db_path()
 
     @contextmanager

@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 
 from ebbinghaus_reviewer import transfer
 from ebbinghaus_reviewer.errors import InvalidInputError
-from ebbinghaus_reviewer.scheduling import Grade, Strategy
+from ebbinghaus_reviewer.models import Item
+from ebbinghaus_reviewer.scheduling import DEFAULT_EASE, Grade, Memory, Schedule, Strategy
+
+T0 = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+DAY = timedelta(days=1)
 
 
 def document(**item_overrides: Any) -> dict[str, Any]:
@@ -70,12 +75,22 @@ def test_text_is_cleaned_like_typed_input() -> None:
         ({"title": "  "}, r"items\[0\]: title must not be empty"),
         ({"title": "x" * 201}, r"items\[0\]: title must be at most 200 characters"),
         ({"title": 3}, "'title' must be a string"),
-        ({"strategy": "leitner"}, "'strategy' must be one of ladder, sm2"),
+        ({"strategy": "leitner"}, "'strategy' must be one of ladder, fsrs, sm2"),
+        ({"strategy": "fsrs"}, "'stability' must be a number"),
+        ({"stability": 3.0}, "'stability' only applies to FSRS items"),
+        (
+            {"strategy": "fsrs", "stability": 0, "difficulty": 5},
+            "'stability' must be a finite number of at least 0.001",
+        ),
+        (
+            {"strategy": "fsrs", "stability": 3, "difficulty": 11},
+            "'difficulty' must be a number between 1.0 and 10.0",
+        ),
         ({"step": -1}, "'step' must be between 0 and"),
         ({"step": 2**63}, "'step' must be between 0 and 9223372036854775807"),
         ({"step": True}, "'step' must be an integer"),
         ({"ease": "high"}, "'ease' must be a number"),
-        ({"ease": 1.0}, "'ease' must be a finite number >= 1.3"),
+        ({"ease": 1.0}, "'ease' must be a finite number of at least 1.3"),
         ({"ease": float("nan")}, "'ease' must be a finite number"),
         ({"ease": float("inf")}, "'ease' must be a finite number"),
         ({"ease": 10**400}, "'ease' must be a finite number"),
@@ -103,3 +118,35 @@ def test_errors_name_the_item() -> None:
     doc["items"].append({**doc["items"][0], "ease": None})
     with pytest.raises(InvalidInputError, match=r"^items\[1\]: 'ease' must be a number$"):
         transfer.load(doc)
+
+
+def test_fsrs_memory_is_read() -> None:
+    [item] = transfer.load(document(strategy="fsrs", stability=12.5, difficulty=4.25))
+    assert item.schedule.memory == Memory(12.5, 4.25)
+
+
+def test_version_1_files_still_import() -> None:
+    doc = document()
+    doc["version"] = 1
+    [item] = transfer.load(doc)
+    assert item.schedule.memory is None
+
+
+def test_dump_round_trips_fsrs_items() -> None:
+    schedule = Schedule(Strategy.FSRS, 1, DEFAULT_EASE, DAY * 3, T0 + DAY * 3, Memory(3.2, 5.5))
+    item = Item(
+        id=1,
+        title="Mitochondria",
+        notes="",
+        subject=None,
+        schedule=schedule,
+        studied_at=T0,
+        last_reviewed_at=T0,
+        created_at=T0,
+        updated_at=T0,
+    )
+    document = transfer.dump([(item, [])], exported_at=T0)
+    assert document["version"] == 2
+    assert (document["items"][0]["stability"], document["items"][0]["difficulty"]) == (3.2, 5.5)
+    [loaded] = transfer.load(document)
+    assert loaded.schedule == schedule
