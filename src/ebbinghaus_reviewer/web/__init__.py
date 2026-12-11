@@ -1,11 +1,12 @@
 """Optional local web app (install the ``web`` extra).
 
-* :mod:`.app` builds the FastAPI application (:func:`create_app`);
-* :mod:`.routes` holds the pages;
+* :mod:`.app` builds the FastAPI application (:func:`create_app`).
+* :mod:`.routes` holds the pages.
 * :mod:`.chart` computes the forgetting-curve chart.
+* :mod:`.sprites` draws the pixel plumbob.
 
-Importing this package does not import FastAPI: :func:`create_app` is loaded
-on first use, so the core library stays dependency-light.
+Importing this package does not import FastAPI. :func:`create_app` is loaded
+on first use, so the core library stays light on dependencies.
 """
 
 from __future__ import annotations

@@ -16,9 +16,9 @@ DB_ENV_VAR = "EBBINGHAUS_DB"
 def default_db_path() -> Path:
     """The database used when none is given explicitly.
 
-    ``$EBBINGHAUS_DB`` wins when set; otherwise the per-user data directory of
-    the platform (e.g. ``~/.local/share/ebbinghaus-reviewer`` on Linux,
-    ``%LOCALAPPDATA%\\ebbinghaus-reviewer`` on Windows).
+    ``$EBBINGHAUS_DB`` wins when set. Otherwise it is the per-user data
+    directory of the platform, such as ``~/.local/share/ebbinghaus-reviewer``
+    on Linux or ``%LOCALAPPDATA%\\ebbinghaus-reviewer`` on Windows.
     """
     override = os.environ.get(DB_ENV_VAR)
     if override:

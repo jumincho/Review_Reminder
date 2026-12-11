@@ -1,7 +1,7 @@
 """The errors Ebbinghaus Reviewer reports to the person using it.
 
 All of them derive from :class:`ReviewerError`. The command line and the web
-app turn exactly these into messages; any other exception is a bug and is
+app turn exactly these into messages. Any other exception is a bug and is
 left to surface with its traceback. Each one also derives from the matching
 built-in exception, so ``except ValueError`` and the like keep working.
 """

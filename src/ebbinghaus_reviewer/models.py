@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from ebbinghaus_reviewer.errors import InvalidInputError
 from ebbinghaus_reviewer.retention import recall_probability
@@ -136,7 +136,7 @@ class AgendaDay:
 MAX_TITLE_LENGTH = 200
 """Longest title, in characters, once runs of whitespace are collapsed."""
 
-EARLIEST_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
+EARLIEST_TIME = datetime(1970, 1, 1, tzinfo=UTC)
 """Nothing can have been studied or reviewed before this.
 
 The bound keeps all date arithmetic in range: an item studied in the year 1
@@ -159,12 +159,12 @@ def clean_title(title: str) -> str:
 
 
 def clean_subject(subject: str | None) -> str | None:
-    """Collapse runs of whitespace; a blank subject means no subject."""
+    """Collapse runs of whitespace. A blank subject means no subject."""
     if subject is None:
         return None
     return " ".join(subject.split()) or None
 
 
 def clean_notes(notes: str) -> str:
-    """Strip surrounding whitespace; line breaks inside the notes are kept."""
+    """Strip surrounding whitespace, keeping the line breaks inside the notes."""
     return notes.strip()

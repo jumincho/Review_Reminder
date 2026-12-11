@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import Enum
+from enum import StrEnum
 from typing import ClassVar, Protocol
 
 from ebbinghaus_reviewer.durations import DAY, MONTH
@@ -44,7 +44,7 @@ __all__ = [
 ]
 
 
-class Grade(str, Enum):
+class Grade(StrEnum):
     """How well an item was recalled during a review."""
 
     AGAIN = "again"
@@ -91,7 +91,7 @@ _RATING = {Grade.AGAIN: 1, Grade.HARD: 2, Grade.GOOD: 3, Grade.EASY: 4}
 _SM2_QUALITY = {Grade.AGAIN: 1, Grade.HARD: 3, Grade.GOOD: 4, Grade.EASY: 5}
 
 
-class Strategy(str, Enum):
+class Strategy(StrEnum):
     """The scheduling algorithm an item follows."""
 
     LADDER = "ladder"

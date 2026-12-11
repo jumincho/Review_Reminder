@@ -39,8 +39,8 @@ class Sample:
 SAMPLES: tuple[Sample, ...] = (
     Sample(
         "Ebbinghaus (1885): forgetting is fastest right after learning",
-        "Savings fall steeply within the first hour and then level off; "
-        "well-timed reviews flatten the curve.",
+        "Savings fall steeply within the first hour and then level off. "
+        "Well-timed reviews flatten the curve.",
         "Psychology",
         Strategy.LADDER,
         40 * _D,
@@ -62,15 +62,22 @@ SAMPLES: tuple[Sample, ...] = (
     ),
     Sample(
         "Binary heap: cost of push and pop",
-        "O(log n) each; building a heap from a list (heapify) is O(n).",
+        "O(log n) each. Building a heap from a list with heapify is O(n).",
         "Algorithms",
-        Strategy.SM2,
+        Strategy.FSRS,
         8 * _D,
-        ((7 * _D, Grade.GOOD), (6 * _D + 2 * _H, Grade.GOOD)),
+        ((6 * _D, Grade.GOOD),),
+    ),
+    Sample(
+        "FSRS: what stability means",
+        "The number of days until your chance of recalling an item falls to 90%.",
+        "Learning science",
+        Strategy.FSRS,
+        4 * _D,
     ),
     Sample(
         "SM-2: lowest possible ease factor",
-        "1.3 - an item never gets 'harder' than that.",
+        "1.3. An item never gets harder than that.",
         "Learning science",
         Strategy.SM2,
         30 * _D,
@@ -78,15 +85,15 @@ SAMPLES: tuple[Sample, ...] = (
     ),
     Sample(
         "Treaty of Westphalia",
-        "1648 - ended the Thirty Years' War; origin of the sovereign-state system.",
+        "1648. It ended the Thirty Years' War and is often called the start of "
+        "the modern system of sovereign states.",
         "History",
-        Strategy.SM2,
-        15 * _D,
+        Strategy.FSRS,
+        30 * _D,
         (
-            (14 * _D, Grade.GOOD),
-            (13 * _D, Grade.AGAIN),
-            (12 * _D, Grade.GOOD),
-            (4 * _D, Grade.HARD),
+            (28 * _D, Grade.GOOD),
+            (17 * _D, Grade.AGAIN),
+            (15 * _D, Grade.HARD),
         ),
     ),
     Sample(
@@ -99,7 +106,7 @@ SAMPLES: tuple[Sample, ...] = (
     ),
     Sample(
         "Korean spelling: 되 vs 돼",
-        "돼 is the contraction of 되어 - if 되어 fits, write 돼.",
+        "돼 is short for 되어. If 되어 fits, write 돼.",
         "Korean",
         Strategy.LADDER,
         3 * _D,
@@ -126,9 +133,9 @@ class _TravellingClock:
 
 
 def seed_demo(repository: Repository, *, now: datetime) -> int:
-    """Add :data:`SAMPLES` with their review histories; return how many items were added.
+    """Add :data:`SAMPLES` with their review histories and return how many were added.
 
-    The samples are added in one transaction: all of them or none.
+    The samples are added in one transaction, so either all of them or none.
     """
     clock = _TravellingClock(now)
     reviewer = Reviewer(repository, clock=clock)

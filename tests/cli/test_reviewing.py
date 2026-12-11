@@ -47,7 +47,8 @@ def test_interactive_review(run: CliHarness, clock: FakeClock) -> None:
     run("add", "second")
     run("add", "third")
     clock.advance(timedelta(minutes=10))
-    # first: reveal notes, grade good; second: skip; third: quit.
+    # The first item reveals its notes and is graded good, the second is skipped,
+    # and the review stops at the third.
     output = run("review", stdin="\ng\ns\nq\n").output
     assert "3 to review. Grade each with a, h, g or e." in output
     assert "◆ #1" in output

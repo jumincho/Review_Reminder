@@ -16,7 +16,7 @@ import os
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import TracebackType
 
@@ -111,7 +111,7 @@ _ITEM_SELECT = """
 def _to_text(moment: datetime) -> str:
     if moment.tzinfo is None:
         raise ValueError("timestamps must be timezone-aware")
-    return moment.astimezone(timezone.utc).isoformat(timespec="seconds")
+    return moment.astimezone(UTC).isoformat(timespec="seconds")
 
 
 def _optional_text(moment: datetime | None) -> str | None:
@@ -259,7 +259,7 @@ class Repository:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """Run a block atomically; nested blocks join the outer transaction."""
+        """Run a block atomically. Nested blocks join the outer transaction."""
         if self._conn.in_transaction:
             yield
             return
@@ -347,7 +347,7 @@ class Repository:
         return self._require_item(item.id)
 
     def delete_item(self, item_id: int) -> bool:
-        """Delete an item and its reviews; return whether it existed."""
+        """Delete an item and its reviews, and return whether it existed."""
         cursor = self._conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
         return cursor.rowcount > 0
 

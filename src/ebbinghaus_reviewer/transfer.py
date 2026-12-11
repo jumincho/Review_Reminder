@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
 
 from ebbinghaus_reviewer.errors import InvalidInputError
@@ -61,7 +61,7 @@ READABLE_VERSIONS = (1, 2)
 _MAX_INTEGER = 2**63 - 1  # the largest integer SQLite stores
 _MAX_INTERVAL_SECONDS = int(MAXIMUM_INTERVAL.total_seconds())
 # A year short of the largest datetime, so converting to local time cannot overflow.
-_LATEST = datetime(9999, 1, 1, tzinfo=timezone.utc)
+_LATEST = datetime(9999, 1, 1, tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,7 @@ class ImportedItem:
 
 
 def _stamp(moment: datetime | None) -> str | None:
-    return None if moment is None else moment.astimezone(timezone.utc).isoformat()
+    return None if moment is None else moment.astimezone(UTC).isoformat()
 
 
 def _memory_fields(item: Item) -> dict[str, float | None]:

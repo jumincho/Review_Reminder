@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -61,7 +61,7 @@ class TestAdd:
             reviewer.add(**kwargs)  # type: ignore[arg-type]
 
     def test_naive_times_are_a_programming_error(self, reviewer: Reviewer) -> None:
-        naive = datetime(2026, 1, 1)  # noqa: DTZ001 - the point of the test
+        naive = datetime(2026, 1, 1)  # noqa: DTZ001 (the point of the test)
         with pytest.raises(ValueError, match="timezone-aware") as excinfo:
             reviewer.add("x", studied_at=naive)
         assert not isinstance(excinfo.value, InvalidInputError)
@@ -239,7 +239,7 @@ class TestAgenda:
         assert [len(day.items) for day in seoul.agenda(days=2)] == [1, 1]
 
         clock.set(datetime(2026, 3, 3, 0, 5, tzinfo=KST))  # still 2 March in UTC
-        utc = Reviewer(repository, clock=clock, tz=timezone.utc)
+        utc = Reviewer(repository, clock=clock, tz=UTC)
         assert (seoul.today(), utc.today()) == (date(2026, 3, 3), date(2026, 3, 2))
         assert [(d.day, len(d.items)) for d in seoul.agenda(days=2)] == [(date(2026, 3, 3), 2)]
         assert [(d.day, len(d.items)) for d in utc.agenda(days=2)] == [
@@ -340,21 +340,21 @@ class TestExportImport:
 
 
 def test_the_system_clock_is_in_utc() -> None:
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     now = system_clock()
-    assert now.tzinfo is timezone.utc
-    assert before <= now <= datetime.now(timezone.utc)
+    assert now.tzinfo is UTC
+    assert before <= now <= datetime.now(UTC)
 
 
 def test_clock_must_be_timezone_aware(repository: Repository) -> None:
-    naive = datetime(2026, 1, 1)  # noqa: DTZ001 - the point of the test
+    naive = datetime(2026, 1, 1)  # noqa: DTZ001 (the point of the test)
     reviewer = Reviewer(repository, clock=lambda: naive, tz=KST)
     with pytest.raises(ValueError, match="timezone-aware"):
         reviewer.now()
 
 
 def test_localize_and_start_of(reviewer: Reviewer) -> None:
-    naive = datetime(2026, 3, 2, 14, 0)  # noqa: DTZ001 - localize() takes naive local times
+    naive = datetime(2026, 3, 2, 14, 0)  # noqa: DTZ001 (localize takes naive local times)
     assert reviewer.localize(naive) == datetime(2026, 3, 2, 14, 0, tzinfo=KST)
     assert reviewer.start_of(date(2026, 3, 2)) == datetime(2026, 3, 2, tzinfo=KST)
     with pytest.raises(ValueError, match="naive"):
