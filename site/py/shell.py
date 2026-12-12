@@ -60,7 +60,7 @@ class NoPrompts(Exception):  # noqa: N818
 def prompter(read_line: Callable[[], Awaitable[str]]) -> Callable[[str], str]:
     """Click's line reader, answered by the next line typed into the terminal."""
     try:
-        from pyodide.ffi import can_run_sync, run_sync  # noqa: PLC0415
+        from pyodide.ffi import can_run_sync, run_sync
     except ImportError:  # pragma: no cover - outside Pyodide
         can_run_sync = None
 

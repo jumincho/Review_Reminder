@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ebbinghaus Reviewer: review it right before you forget it</title>
+  <meta name="description" content="A spaced-repetition command line and local web app with the Ebbinghaus ladder, FSRS-6 and SM-2. Try the scheduler and the real CLI in your browser.">
+  <meta property="og:title" content="Ebbinghaus Reviewer">
+  <meta property="og:description" content="Review what you study right before you forget it. Ebbinghaus ladder, FSRS-6 and SM-2, in your terminal and browser.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Ebbinghaus Reviewer, back to top">
+      <span class="sprite" data-sprite="fresh" data-scale="2" aria-hidden="true"></span>
+      <span>Ebbinghaus Reviewer</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#curve">Curve</a>
+      <a href="#try">Try it</a>
+      <a href="#terminal">Terminal</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/jumincho/ebbinghaus-reviewer">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <p class="eyebrow">Spaced repetition for the terminal and the browser</p>
+      <h1>Review it right before you forget it.</h1>
+      <p class="lede">
+        Log what you study. Ebbinghaus Reviewer brings each item back just as your memory of it
+        starts to slip, using the classic Ebbinghaus ladder, the adaptive FSRS-6 model or SM-2.
+        Everything below runs in this page, with no server.
+      </p>
+      <p class="actions">
+        <a class="button primary" href="#try">Try a review</a>
+        <a class="button" href="#terminal">Run the real CLI</a>
+      </p>
+    </section>
+
+    <section class="panel curve-panel" id="curve" aria-labelledby="curve-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="curve-title">What a review does to the curve</h2>
+          <p class="muted">Recall over two months, on a logarithmic time axis. Each review answered <em>good</em>, right on time.</p>
+        </div>
+        <fieldset class="segmented" id="strategy">
+          <legend class="visually-hidden">Scheduling strategy</legend>
+          <label><input type="radio" name="strategy" value="ladder" checked><span>Ladder</span></label>
+          <label><input type="radio" name="strategy" value="fsrs"><span>FSRS-6</span></label>
+          <label><input type="radio" name="strategy" value="sm2"><span>SM-2</span></label>
+        </fieldset>
+      </div>
+
+      <figure class="chart">
+        <svg id="chart" viewBox="0 0 760 340" role="img" aria-labelledby="chart-summary">
+          <title id="chart-summary">Recall with and without reviews over 60 days</title>
+        </svg>
+        <figcaption>
+          <label class="scrub">
+            <span class="visually-hidden">Time since you studied</span>
+            <input type="range" id="scrub" min="0" max="1000" value="0">
+          </label>
+          <output id="readout" for="scrub" aria-live="polite"></output>
+        </figcaption>
+      </figure>
+
+      <ul class="legend" aria-label="What the lines mean">
+        <li><span class="swatch reviewed"></span>With reviews</li>
+        <li><span class="swatch forgotten"></span>Without review, from Ebbinghaus's 1885 measurements</li>
+        <li><span class="swatch tick"></span>A review</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="try" aria-labelledby="try-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="try-title">Try it with the sample collection</h2>
+          <p class="muted">The same scheduling rules as the app, saved in this browser. Skip ahead to see what comes back.</p>
+        </div>
+        <div class="clock" role="group" aria-label="Virtual clock">
+          <time id="now" class="now"></time>
+          <button type="button" class="chip" data-skip="3600000">+1 hour</button>
+          <button type="button" class="chip" data-skip="86400000">+1 day</button>
+          <button type="button" class="chip" data-skip="604800000">+1 week</button>
+          <button type="button" class="chip quiet" id="reset">Start over</button>
+        </div>
+      </div>
+
+      <dl class="stats" id="stats"></dl>
+
+      <div class="playground">
+        <div class="queue">
+          <h3>Due now</h3>
+          <ol class="item-list" id="due-list"></ol>
+          <h3>Coming up</h3>
+          <ol class="item-list" id="later-list"></ol>
+        </div>
+
+        <div class="review" id="review" aria-live="polite"></div>
+      </div>
+
+      <details class="add">
+        <summary>Log something you just studied</summary>
+        <form id="add-form" class="add-form">
+          <label>Title <input name="title" required maxlength="200" placeholder="Pythagorean theorem"></label>
+          <label>Notes <textarea name="notes" rows="2" maxlength="2000" placeholder="a² + b² = c²"></textarea></label>
+          <div class="row">
+            <label>Subject <input name="subject" maxlength="60" placeholder="Math"></label>
+            <label>Strategy
+              <select name="strategy">
+                <option value="ladder">Ladder</option>
+                <option value="fsrs">FSRS-6</option>
+                <option value="sm2">SM-2</option>
+              </select>
+            </label>
+            <button class="button primary" type="submit">Add</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <section class="panel" id="terminal" aria-labelledby="terminal-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="terminal-title">The real command line, in your browser</h2>
+          <p class="muted">
+            The actual <code>ebbinghaus</code> package, running on <a href="https://pyodide.org/">Pyodide</a>
+            (Python compiled to WebAssembly) with a SQLite collection in memory.
+          </p>
+        </div>
+      </div>
+
+      <div class="terminal" id="term">
+        <div class="term-bar">
+          <span class="term-title">ebbinghaus</span>
+          <span class="term-status" id="term-status">not started</span>
+        </div>
+        <pre class="term-output" id="term-output" tabindex="0" aria-label="Terminal output"></pre>
+        <form class="term-input" id="term-form" hidden>
+          <label for="term-line" class="term-prompt" id="term-prompt">$</label>
+          <input id="term-line" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+        </form>
+        <div class="term-start" id="term-start">
+          <button type="button" class="button primary" id="term-boot">Start the terminal</button>
+          <p class="muted">Downloads Python for the browser, about 16 MB, once.</p>
+        </div>
+      </div>
+      <p class="suggestions" id="suggestions" hidden>
+        Try
+        <button type="button" class="chip mono" data-command="ebbinghaus due">due</button>
+        <button type="button" class="chip mono" data-command="ebbinghaus review --limit 2">review --limit 2</button>
+        <button type="button" class="chip mono" data-command="ebbinghaus agenda --days 7">agenda --days 7</button>
+        <button type="button" class="chip mono" data-command="ebbinghaus stats">stats</button>
+        <button type="button" class="chip mono" data-command="ebbinghaus show 1">show 1</button>
+        <button type="button" class="chip mono" data-command="ebbinghaus --help">--help</button>
+      </p>
+      <p class="muted small" id="prompt-note" hidden>
+        This browser cannot pause Python for typed answers, so <code>review</code> is off here.
+        Use <code>ebbinghaus grade ID good</code>, or open the page in Chrome or Edge.
+      </p>
+    </section>
+
+    <section class="panel" aria-labelledby="how-title">
+      <h2 id="how-title">Three ways to space your reviews</h2>
+      <div class="cards">
+        <article>
+          <h3>Ebbinghaus ladder</h3>
+          <p>Fixed rungs at 10 minutes, 1 day, 1 week and 1 month. Climb one rung per pass and the item is mastered at the top. Predictable and easy to plan around.</p>
+        </article>
+        <article>
+          <h3>FSRS-6</h3>
+          <p>Models each item's stability and difficulty from your answers and schedules the review for when recall is expected to fall to 90%. The default in modern Anki.</p>
+        </article>
+        <article>
+          <h3>SM-2</h3>
+          <p>The 1987 SuperMemo algorithm. Intervals grow by an ease factor that each grade nudges up or down.</p>
+        </article>
+      </div>
+
+      <h3 class="moods-title">The plumbob tells you how an item is doing</h3>
+      <ul class="moods">
+        <li><span class="sprite" data-sprite="fresh" data-scale="3" aria-hidden="true"></span><strong>Fresh</strong><span>Not due yet, or mastered.</span></li>
+        <li><span class="sprite" data-sprite="due" data-scale="3" aria-hidden="true"></span><strong>Due</strong><span>Time to review. Recall is still 80% or more.</span></li>
+        <li><span class="sprite" data-sprite="fading" data-scale="3" aria-hidden="true"></span><strong>Fading</strong><span>Overdue. Recall has dropped below 80%.</span></li>
+      </ul>
+    </section>
+
+    <section class="panel" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <p>Python 3.11 or later. With <a href="https://docs.astral.sh/uv/">uv</a>:</p>
+      <pre class="code"><code>uv tool install "ebbinghaus-reviewer[web] @ git+https://github.com/jumincho/ebbinghaus-reviewer"
+
+ebbinghaus demo      # load the sample collection
+ebbinghaus review    # review what is due
+ebbinghaus serve     # the web app at http://127.0.0.1:8000</code></pre>
+      <p>Or with pip: <code>pip install "ebbinghaus-reviewer[web] @ git+https://github.com/jumincho/ebbinghaus-reviewer"</code>. Leave out <code>[web]</code> for the command line alone.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Ebbinghaus Reviewer is open source under the MIT license. <a href="https://github.com/jumincho/ebbinghaus-reviewer">Source on GitHub</a>.</p>
+  </footer>
+</body>
+</html>
