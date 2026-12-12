@@ -81,6 +81,7 @@ def test_the_real_cli_runs_in_the_terminal(page: Page) -> None:
     page.get_by_role("button", name="Start the terminal").click()
     output = page.locator("#term-output")
     expect(output).to_contain_text("Due now", timeout=90_000)
+    expect(page.locator("#term-start")).to_be_hidden()
     line = page.locator("#term-line")
     line.fill("ebbinghaus review --limit 1")
     line.press("Enter")

@@ -39,9 +39,9 @@ VIEWPORT: ViewportSize = {"width": 1200, "height": 800}
 APP_PAGES = {
     "today": "/",
     "review": "/review",
-    "item": "/items/4",
+    "item": "/items/6",
 }
-"""File name and address of each web app page. Item 4 is an FSRS sample."""
+"""File name and address of each web app page. Item 6 is an FSRS sample with a review history."""
 
 
 def free_port() -> int:

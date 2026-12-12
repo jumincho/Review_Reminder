@@ -105,7 +105,7 @@ function setUpCurve() {
   }
   svg("line", { class: "axis", x1: BOX.left, x2: BOX.right, y1: BOX.bottom, y2: BOX.bottom }, back);
   svg("line", { class: "target", x1: BOX.left, x2: BOX.right, y1: yOf(0.9), y2: yOf(0.9) }, back);
-  const target = svg("text", { class: "target-label", x: BOX.right, y: yOf(0.9) - 8, "text-anchor": "end" }, back);
+  const target = svg("text", { class: "target-label", x: BOX.right, y: yOf(0.9) + 20, "text-anchor": "end" }, back);
   target.textContent = "90% target";
 
   const forgottenPoints = sample(withoutReview, [], 200);
