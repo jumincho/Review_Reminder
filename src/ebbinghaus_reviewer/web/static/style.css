@@ -1,4 +1,4 @@
-/* Ebbinghaus Reviewer: graph paper by day, blueprint by night, pixel plumbobs throughout.
+/* Ebbinghaus Reviewer: graph paper by day, blueprint by night. Pixel art is kept for the plumbob and the wordmark.
    No build step and nothing loaded from other sites. The fonts are bundled. */
 
 @font-face {
@@ -33,7 +33,8 @@
   --due-fill: #f5c02b;
   --fading-fill: #ef4f45;
   --easy-fill: #4ba3e3;
-  --display: "Pixelify Sans", ui-monospace, monospace;
+  --brand: "Pixelify Sans", ui-monospace, monospace;
+  --display: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
@@ -113,7 +114,7 @@ a:hover { text-decoration-thickness: 2px; }
   align-items: center;
   gap: .7rem;
   color: var(--ink);
-  font: 600 1.35rem/1 var(--display);
+  font: 600 1.35rem/1 var(--brand);
   text-decoration: none;
 }
 
@@ -122,7 +123,7 @@ a:hover { text-decoration-thickness: 2px; }
 .site-header nav a {
   padding: .2rem 0;
   color: var(--muted);
-  font: 500 1.05rem/1.4 var(--display);
+  font: 600 1rem/1.4 var(--display);
   text-decoration: none;
   border-bottom: 4px solid transparent;
 }
@@ -143,7 +144,7 @@ main { padding: 2rem 0 4rem; }
 
 /* Type */
 
-h1, h2 { font-family: var(--display); font-weight: 600; line-height: 1.1; letter-spacing: .01em; }
+h1, h2 { font-family: var(--display); font-weight: 750; line-height: 1.1; letter-spacing: .01em; }
 h1 { font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.25rem); margin: 0 0 .5rem; }
 h2 { font-size: 1.6rem; margin: 3rem 0 1rem; }
 
@@ -187,7 +188,7 @@ kbd {
   text-align: center;
 }
 
-/* Buttons: pressable blocks with a hard pixel shadow */
+/* Buttons: pressable blocks with a hard offset shadow */
 
 .button, .grade {
   border: 2px solid var(--ink);
