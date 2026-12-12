@@ -57,16 +57,23 @@ class NoPrompts(Exception):  # noqa: N818
     """Raised when a command asks a question the browser cannot wait for."""
 
 
-def prompter(read_line: Callable[[], Awaitable[str]]) -> Callable[[str], str]:
-    """Click's line reader, answered by the next line typed into the terminal."""
+def prompter(
+    read_line: Callable[[], Awaitable[str]], write: Callable[[str], object]
+) -> Callable[[str], str]:
+    """Click's line reader, answered by the next line typed into the terminal.
+
+    Click hands the question to the reader instead of printing it, the way
+    :func:`input` does, so the reader prints it first.
+    """
     try:
         from pyodide.ffi import can_run_sync, run_sync
     except ImportError:  # pragma: no cover - outside Pyodide
         can_run_sync = None
 
-    def ask(_prompt: str = "") -> str:
+    def ask(prompt: str = "") -> str:
         if can_run_sync is None or not can_run_sync():
             raise NoPrompts
+        write(prompt)
         return str(run_sync(read_line()))
 
     return ask
@@ -97,7 +104,7 @@ def run(
         legacy_windows=False,
     )
     app = AppContext(db_path=DB_PATH, console=console)
-    click.termui.visible_prompt_func = prompter(read_line)
+    click.termui.visible_prompt_func = prompter(read_line, stream.write)
     os.environ["COLUMNS"] = str(width)
     with redirect_stdout(stream), redirect_stderr(stream):
         try:
