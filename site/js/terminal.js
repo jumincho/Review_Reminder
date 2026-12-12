@@ -65,7 +65,15 @@ export function setUpTerminal() {
     return text.slice(text.lastIndexOf("\n") + 1);
   }
 
+  // A line typed while a command was busy is the answer to its next question,
+  // the way a real terminal buffers typeahead. Lines nobody asked for run as
+  // commands once it finishes.
   function readLine() {
+    if (queue.length) {
+      const line = queue.shift();
+      write(`${line}\n`);
+      return Promise.resolve(line);
+    }
     return new Promise((resolve) => {
       answer = resolve;
       promptLabel.textContent = ">";
