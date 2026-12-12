@@ -134,3 +134,8 @@ files = ["src", "tests", "scripts"]
 strict = true
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "possibly-undefined", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+# Playwright is only installed with the e2e group.
+module = ["playwright", "playwright.*"]
+ignore_missing_imports = true
