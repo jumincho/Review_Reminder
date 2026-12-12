@@ -86,7 +86,7 @@ def test_the_real_cli_runs_in_the_terminal(page: Page) -> None:
     line.press("Enter")
     expect(output).to_contain_text("Recall it, then press Enter")
     line.press("Enter")
-    expect(output).to_contain_text("Grade")
+    expect(output).to_contain_text("Grade:")
     line.fill("g")
     line.press("Enter")
     expect(output).to_contain_text("Reviewed 1 item.")
