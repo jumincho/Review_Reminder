@@ -15,6 +15,7 @@ from __future__ import annotations
 import functools
 import importlib.util
 import os
+import socket
 import threading
 from collections.abc import Iterator
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -44,6 +45,9 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    timeout = 10
+    """Close a connection the browser opened but never used."""
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.extensions_map = {
             **self.extensions_map,
@@ -56,13 +60,45 @@ class QuietHandler(SimpleHTTPRequestHandler):
         """Keep the test output clean."""
 
 
+class SiteServer(ThreadingHTTPServer):
+    """Closes the connections that are still open when it is closed.
+
+    Its handler threads are daemon threads that nobody joins, so without this
+    a connection the browser keeps open would be left for the garbage
+    collector, and pytest reports the unclosed socket.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.connections: set[socket.socket] = set()
+        self.lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        with self.lock:
+            self.connections.add(request)
+        super().process_request(request, client_address)
+
+    def shutdown_request(self, request: Any) -> None:
+        with self.lock:
+            self.connections.discard(request)
+        super().shutdown_request(request)
+
+    def server_close(self) -> None:
+        super().server_close()
+        with self.lock:
+            leftover, self.connections = self.connections, set()
+        for connection in leftover:
+            connection.close()
+
+
 @pytest.fixture(scope="session")
 def base_url() -> Iterator[str]:
     root = site_dir()
     assert root is not None
     handler = functools.partial(QuietHandler, directory=str(root))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = SiteServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}/"
     server.shutdown()
+    server.server_close()
