@@ -1,77 +1,162 @@
 # How reviews are scheduled
 
-Ebbinghaus Reviewer gives every item a **schedule**: when it is due next and
-how far apart reviews currently are. After each review you grade how well you
-remembered, and the item's strategy decides the next due time.
+Every item has a **schedule**: when it is due next and how far apart its
+reviews currently are. After each review you grade how well you remembered,
+and the item's strategy picks the next due time. There are three strategies.
 
-The rules live in [`scheduling.py`](../src/ebbinghaus_reviewer/scheduling.py).
-They are pure functions of *(schedule, grade, review time)* - no clock, no
-database - so every rule below is pinned by a unit test in
-[`tests/test_scheduling.py`](../tests/test_scheduling.py).
+| Strategy | In one line | Good for |
+| --- | --- | --- |
+| [Ebbinghaus ladder](#the-ebbinghaus-ladder-default) (default) | fixed gaps of 10 minutes, 1 day, 1 week and 1 month | a short, predictable routine |
+| [FSRS-6](#fsrs-6) | models each memory and reviews it when recall falls to 90% | the fewest reviews for what you keep |
+| [SM-2](#sm-2) | SuperMemo's classic ease-factor algorithm | people who know it from Anki or SuperMemo |
+
+The rules live in [`scheduling.py`](../src/ebbinghaus_reviewer/scheduling.py)
+and [`fsrs.py`](../src/ebbinghaus_reviewer/fsrs.py). They are pure functions
+of the schedule, the grade and the review time, with no clock and no
+database. Every rule below is pinned by a test in
+[`tests/test_scheduling.py`](../tests/test_scheduling.py) and
+[`tests/test_fsrs.py`](../tests/test_fsrs.py), and the browser demo replays
+the same golden cases ([`tests/golden/core.json`](../tests/golden/core.json))
+against its JavaScript port.
 
 ## The forgetting curve
 
 Hermann Ebbinghaus (*Über das Gedächtnis*, 1885) measured how quickly learned
-material is lost: retention drops steeply within the first hour and day and
+material is lost. Retention drops steeply within the first hour and day and
 then levels off. Reviewing just before something is forgotten restores it and
 makes the next decline slower, so the gaps between reviews can keep growing.
-Both strategies turn that observation into expanding review intervals.
+All three strategies turn that observation into growing review intervals.
+They differ in how they decide how much to grow.
 
 ## Grades
 
-Every review is graded with one of four buttons:
+Every review is graded with one of four answers.
 
-| Grade | Meaning | Ladder | SM-2 quality |
-| --- | --- | --- | --- |
-| **again** | forgot it | back to the first rung | 1 (fail) |
-| **hard** | recalled with serious difficulty | repeat the current rung | 3 |
-| **good** | recalled after some thought | climb one rung | 4 |
-| **easy** | recalled instantly | climb two rungs | 5 |
+| Grade | Meaning | Ladder | FSRS rating | SM-2 quality |
+| --- | --- | --- | --- | --- |
+| **again** | forgot it | back to the first rung | 1 | 1 (fail) |
+| **hard** | recalled with serious difficulty | repeat the current rung | 2 | 3 |
+| **good** | recalled after some thought | climb one rung | 3 | 4 |
+| **easy** | recalled instantly | climb two rungs | 4 | 5 |
 
-## Strategy 1: the Ebbinghaus ladder (default)
+## The Ebbinghaus ladder (default)
 
 The ladder spaces reviews **10 minutes, 1 day, 1 week and 1 month** apart.
-Each rung is the gap between two consecutive reviews:
+Each rung is the gap between two consecutive reviews.
 
-```
-studied ──10 min──▶ review ──1 day──▶ review ──1 week──▶ review ──1 month──▶ review ──▶ mastered
-```
+| After you | Next review in |
+| --- | --- |
+| study the item | 10 minutes |
+| pass the first review | 1 day |
+| pass the second review | 1 week |
+| pass the third review | 1 month |
+| pass the fourth review | never, the item is **mastered** |
 
 Gaps are measured from the moment you actually review, not from the original
-study time, so a late review never leaves the next one already overdue.
-Climbing past the top rung marks the item **mastered**: it drops out of the
-queue until you restart it (`ebbinghaus restart ID`).
+study time, so a late review never leaves the next one already overdue. A
+mastered item drops out of the queue until you restart it with
+`ebbinghaus restart ID`.
 
-## Strategy 2: SM-2 (adaptive)
+## FSRS-6
+
+FSRS (Free Spaced Repetition Scheduler) is the open-source algorithm by
+Jarrett Ye and the [open-spaced-repetition](https://github.com/open-spaced-repetition)
+project, and the scheduler Anki has shipped since version 23.10. It describes
+each memory with two numbers.
+
+* **Stability** `S`: the number of days after which the chance of recalling
+  the item has fallen to 90%.
+* **Difficulty** `D`: how hard the item is for you, from 1 (easy) to 10.
+
+### Recall over time
+
+Recall decays along a power-law curve, which fits real review data better
+than an exponential one.
+
+```
+R(t, S) = (1 + F * t / S) ^ C
+C = -w20
+F = 0.9 ^ (1 / C) - 1
+```
+
+`F` is chosen so that `R(S, S) = 0.9`. The next review is due when recall
+falls to the desired retention `r`, which is 0.9 here.
+
+```
+I(r, S) = S / F * (r ^ (1 / C) - 1)
+```
+
+The interval is rounded to whole days, half up, and kept between 1 day and
+100 years.
+
+### Updating the memory
+
+The weights `w0` to `w20` are the published FSRS-6 defaults, fitted to
+hundreds of millions of reviews. With `G` the rating from the table above
+and `R` the recall at the moment of the review:
+
+* **First exposure.** `S0 = w[G-1]` and `D0 = w4 - e^(w5 * (G - 1)) + 1`.
+  Logging a new item counts as a first exposure graded *good*, so it starts
+  with a stability of about 2.3 days.
+* **Difficulty.** `D' = D - w6 * (G - 3) * (10 - D) / 9`, then a small pull
+  back toward `D0(easy)` with weight `w7`, kept between 1 and 10.
+* **Recalled** (`G >= 2`). Stability grows by the factor
+  `1 + e^w8 * (11 - D) * S^-w9 * (e^(w10 * (1 - R)) - 1)`, with the growth
+  multiplied by `w15` for *hard* and `w16` for *easy*. A memory grows most
+  when it is easy, still young, and reviewed after recall had already dropped.
+* **Forgotten** (`G = 1`). `S' = w11 * D^-w12 * ((S + 1)^w13 - 1) * e^(w14 * (1 - R))`,
+  and never more than `S / e^(w17 * w18)`.
+* **Same-day review** (less than a day since the last one). Stability is
+  multiplied by `e^(w17 * (G - 3 + w18)) * S^-w19`, and a pass never lowers it.
+
+The scheduler runs without learning steps and without interval fuzz. That
+matches `py-fsrs`, the reference implementation, configured with
+`learning_steps=()`, `relearning_steps=()` and `enable_fuzzing=False`, and the
+tests compare every update against it.
+
+### Worked example
+
+A new item studied on day 0, reviewed exactly when due each time:
+
+| Review | Grade | Stability after | Difficulty after | Next interval |
+| --- | --- | --- | --- | --- |
+| studied | | 2.31 days | 2.12 | 2 days |
+| 1 | good | 10.96 days | 2.11 | **11 days** |
+| 2 | good | 46.28 days | 2.10 | **46 days** |
+| 3 | easy | 264.63 days | 1.00 | **265 days** |
+| 4 | hard | 603.49 days | 4.01 | **603 days** |
+| 5 | again | 7.04 days | 8.02 | **7 days** |
+| 6 | good | 15.19 days | 8.00 | **15 days** |
+
+## SM-2
 
 SM-2 is SuperMemo's classic algorithm (P. A. Woźniak, *Optimization of
 learning*, 1990). Each item carries a repetition count `n`, an **ease factor**
 `EF` (starting at 2.5) and the current interval `I` in days. With `q` the
-SM-2 quality of the grade (table above):
+SM-2 quality of the grade:
 
-1. **Failed review** (`q < 3`, i.e. *again*): `n = 0`, `I = 1` day, `EF`
-   unchanged - "start repetitions from the beginning without changing the
-   E-Factor".
-2. **Passed review**: `n = n + 1`, then
-   `I = 1` day for `n = 1`, `I = 6` days for `n = 2`, and
-   `I = ceil(I_previous × EF)` days afterwards - "if interval is a fraction,
-   round it up to the nearest integer". The multiplication uses the ease
+1. **Failed review** (`q < 3`, which is *again*). `n = 0` and `I = 1` day.
+   `EF` is unchanged, as the original says: "start repetitions from the
+   beginning without changing the E-Factor".
+2. **Passed review.** `n = n + 1`, then `I = 1` day for `n = 1`, `I = 6` days
+   for `n = 2`, and `I = ceil(I_previous * EF)` days afterwards. The original
+   rounds a fractional interval up, and the multiplication uses the ease
    factor from *before* this review.
-3. The ease factor is updated with
-   `EF' = EF + (0.1 − (5 − q) × (0.08 + (5 − q) × 0.02))` and floored at 1.3.
-   In practice: *easy* adds 0.10, *good* keeps it, *hard* subtracts 0.14.
+3. **Ease factor.** `EF' = EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))`,
+   floored at 1.3. In practice *easy* adds 0.10, *good* keeps it and *hard*
+   subtracts 0.14.
 
-Two small, documented choices:
+Two small choices are documented in the code.
 
 * Logging a new SM-2 item counts as its first presentation, so the first
   review is due one day later.
 * Intervals are capped at 100 years. Without a cap, a long streak of *easy*
-  grades grows them exponentially until dates overflow (property-based tests
-  found exactly that). The cap is applied before rounding up, so even an
-  absurd ease factor yields 100 years rather than an overflow.
+  grades grows them exponentially until dates overflow. Property-based tests
+  found exactly that. The cap is applied before rounding up, so even an
+  absurd ease factor gives 100 years rather than an overflow.
 
-SM-2's optional step 7 - re-drilling every item graded below 4 within the same
-session - is not implemented; *hard* counts as a pass.
+SM-2's optional step 7, drilling every item graded below 4 again within the
+same session, is not implemented. *Hard* counts as a pass.
 
 ### Worked example
 
@@ -91,24 +176,24 @@ This exact sequence is asserted by `TestSM2.test_worked_example`.
 
 ## Estimated recall
 
-Item pages and tables show an **estimated probability of recall** and draw the
-forgetting curve since the last review. The model is deliberately simple: an
-exponential curve `R(t) = e^(−t/S)` whose stability `S` is chosen so that
-recall has fallen to 90% exactly when the item is due, i.e.
+Item pages and tables show an **estimated chance of recall** right now and
+draw the forgetting curve since the last review
+([`retention.py`](../src/ebbinghaus_reviewer/retention.py)).
 
-```
-R(t) = 0.9 ^ (t / interval)
-```
-
-It visualises "how far along the curve" an item is - it is an assumption about
-a well-calibrated schedule, not a measurement, and it never influences
-scheduling ([`retention.py`](../src/ebbinghaus_reviewer/retention.py)).
+* **FSRS items** use their own memory: `R(t, S)` above, with the item's
+  stability.
+* **Ladder and SM-2 items** have no memory model, so they get the
+  exponential curve Ebbinghaus observed, with its stability chosen so that
+  recall has fallen to 90% exactly when the item is due. That simplifies to
+  `R(t) = 0.9 ^ (t / interval)`. It shows how far along the curve an item is.
+  It is an assumption about a well calibrated schedule, not a measurement,
+  and it never changes when an item is due.
 
 ## The plumbob
 
 Like the plumbob above a Sim's head in *The Sims*, every item carries a
 diamond whose colour and face show how it is doing
-([`plumbob.py`](../src/ebbinghaus_reviewer/plumbob.py)):
+([`plumbob.py`](../src/ebbinghaus_reviewer/plumbob.py)).
 
 | Plumbob | State | When |
 | --- | --- | --- |
@@ -116,18 +201,23 @@ diamond whose colour and face show how it is doing
 | yellow, neutral | **due** | due, with an estimated recall of 80% or more |
 | red, worried | **fading** | due, with an estimated recall below 80% |
 
-With the curve above, recall is 90% when an item becomes due and 80% after
-about 2.1 intervals, so an item turns red roughly one interval after it became
-due: about 11 minutes late on the first rung of the ladder, 8 days late on the
-1-week rung. The Today page and `ebbinghaus stats` show the plumbob of the
-whole collection: the worst state among the items due. Like the recall
-estimate, the plumbob never influences scheduling.
+On the exponential curve, recall is 90% when an item becomes due and 80%
+after about 2.1 intervals. A ladder item therefore turns red about one
+interval after it became due: about 11 minutes late on the first rung, 8 days
+late on the one-week rung. The power-law curve of FSRS falls more slowly, so
+an FSRS item reaches 80% after about 3.3 times its stability. The Today page
+and `ebbinghaus stats` show the plumbob of the whole collection, which is the
+worst state among the items due. Like the recall estimate, the plumbob never
+changes scheduling.
 
 ## References
 
-- H. Ebbinghaus, *Über das Gedächtnis: Untersuchungen zur experimentellen
-  Psychologie*, 1885 (English: *Memory: A Contribution to Experimental
-  Psychology*, 1913).
-- P. A. Woźniak, *Optimization of learning*, master's thesis, University of
-  Technology in Poznań, 1990 - SM-2 description:
-  <https://www.supermemo.com/en/archives1990-2015/english/ol/sm2>
+* H. Ebbinghaus, *Über das Gedächtnis: Untersuchungen zur experimentellen
+  Psychologie*, 1885. English translation: *Memory: A Contribution to
+  Experimental Psychology*, 1913.
+* J. Ye, J. Su and Y. Cao, *A Stochastic Shortest Path Algorithm for
+  Optimizing Spaced Repetition Scheduling*, KDD 2022, and the
+  [FSRS algorithm description](https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm).
+* P. A. Woźniak, *Optimization of learning*, master's thesis, University of
+  Technology in Poznań, 1990. The SM-2 description is at
+  <https://www.supermemo.com/en/archives1990-2015/english/ol/sm2>.

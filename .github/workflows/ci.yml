@@ -106,13 +106,15 @@ jobs:
         run: node --test "site/tests/*.test.mjs"
       - name: Install Chromium
         run: |
-          uv sync --locked --group e2e
+          uv sync --locked --extra web --group e2e
           uv run playwright install --with-deps chromium
       - name: Browser tests
         env:
           SITE_DIR: _site
           SCREENSHOTS: screenshots
         run: uv run pytest tests/e2e -v
+      - name: README screenshots of the web app and the demo site
+        run: uv run python scripts/screenshots.py --site _site --out screenshots/readme
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -49,7 +49,7 @@ def test_curve_draws_and_follows_the_slider(page: Page) -> None:
     expect(page.locator("#chart .review-dot")).to_have_count(4)
     page.locator("#scrub").fill("1000")
     expect(page.locator("#readout")).to_contain_text("4 reviews")
-    page.get_by_text("FSRS-6", exact=True).click()
+    page.locator("#strategy").get_by_text("FSRS-6", exact=True).click()
     expect(page.locator("#chart .review-dot")).to_have_count(3)
 
 

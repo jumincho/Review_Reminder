@@ -89,6 +89,8 @@ test("the interactive review takes answers from the page", { skip: skip || noPro
   const { code, out } = await run("ebbinghaus review --limit 1", ["", "g"]);
   assert.equal(code, 0);
   assert.match(out, /Notes/);
+  assert.match(out, /Recall it, then press Enter/);
+  assert.match(out, /Grade/);
   assert.match(out, /good: next review in/);
   assert.match(out, /Reviewed 1 item\./);
 });
